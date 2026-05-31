@@ -3,7 +3,7 @@
   "description": "The First Open-source Structural Analysis and Design Software",
   "version": "3.1.0",
   "author": "Mohamed Adil",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "dev": "vite --open",
