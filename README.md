@@ -10,7 +10,7 @@ The open-source harness for agentic structural engineering: model, solve and rep
 
 ```bash
 npm install
-npm run dev     # npm test, npm run build
+npm run dev     # also: test, build
 ```
 
 Requires Node.js 22+. Want an agent for your own workflow? See the [course](https://awatif.co/course/).
