@@ -97,7 +97,6 @@ export function getLoads({
               0,
             ];
           } else {
-            // Local coordinate system
             // Local y: perpendicular to member, 90° clockwise in XY plane (legacy 2D convention)
             const perpX = dy / L;
             const perpY = -dx / L;
@@ -139,7 +138,6 @@ export function getLoads({
         });
       });
     } else {
-      // Point-based template (default): apply load directly to mapped nodes
       const load: [number, number, number, number, number, number] = [
         rawLoad[0] * factor,
         rawLoad[1] * factor,
@@ -153,7 +151,6 @@ export function getLoads({
         const nodeIndices = geometryMapping.pointToNodes.get(pointId);
         if (!nodeIndices) return;
 
-        // Apply load to all nodes that map to this geometry point
         nodeIndices.forEach((nodeIdx) => {
           accumulateLoad(loads, nodeIdx, load);
         });

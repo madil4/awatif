@@ -98,7 +98,6 @@ export const distributedLoad: LoadTemplate<DistributedLoadParams> = {
     const L = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (L === 0) return group;
 
-    // Compute arrow direction vector
     let arrowDir: THREE.Vector3;
     const sign = w > 0 ? 1 : -1;
 
@@ -129,11 +128,10 @@ export const distributedLoad: LoadTemplate<DistributedLoadParams> = {
       }
       arrowDir = lzVec.multiplyScalar(sign);
     } else {
-      // Global directions
       if (direction === "global-x") arrowDir = new THREE.Vector3(sign, 0, 0);
       else if (direction === "global-y")
         arrowDir = new THREE.Vector3(0, sign, 0);
-      else arrowDir = new THREE.Vector3(0, 0, sign); // global-z
+      else arrowDir = new THREE.Vector3(0, 0, sign);
     }
 
     const colorMap: Record<DistributedLoadParams["direction"], number> = {
@@ -153,7 +151,6 @@ export const distributedLoad: LoadTemplate<DistributedLoadParams> = {
       .clone()
       .multiplyScalar(ARROW_LENGTH + 0.05 * displayScale);
 
-    // Number of arrows along the member (at least 2, at most 8)
     const numArrows = Math.min(
       8,
       Math.max(2, Math.round(L / (0.6 * displayScale)) + 1),
@@ -183,7 +180,6 @@ export const distributedLoad: LoadTemplate<DistributedLoadParams> = {
       group.add(arrow);
     }
 
-    // Cap line connecting arrow tails
     const capStart = new THREE.Vector3(
       x1 - offset.x,
       y1 - offset.y,
@@ -206,7 +202,6 @@ export const distributedLoad: LoadTemplate<DistributedLoadParams> = {
     capLine.renderOrder = 5;
     group.add(capLine);
 
-    // Label at midpoint
     const dirLabelsMap: Record<DistributedLoadParams["direction"], string> = {
       "local-y": "Local Y",
       "local-z": "Local Z",

@@ -102,7 +102,6 @@ export const pointSupport: SupportTemplate<PointSupportParams> = {
   },
 };
 
-// Utils
 function setMaterialOnTop(object: THREE.Object3D) {
   object.traverse((child) => {
     if ((child as THREE.Mesh).material) {
@@ -151,12 +150,11 @@ function drawPinnedSupport(
   color: number,
   displayScale: number,
 ) {
-  // Draw triangle
   const trianglePoints = [
-    new THREE.Vector3(0, 0, 0), // Apex at node
-    new THREE.Vector3(-size / 2, -size, 0), // Bottom left
-    new THREE.Vector3(size / 2, -size, 0), // Bottom right
-    new THREE.Vector3(0, 0, 0), // Close the triangle
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(-size / 2, -size, 0),
+    new THREE.Vector3(size / 2, -size, 0),
+    new THREE.Vector3(0, 0, 0),
   ];
 
   const triangleGeometry = new THREE.BufferGeometry().setFromPoints(
@@ -166,7 +164,6 @@ function drawPinnedSupport(
   const triangle = new THREE.Line(triangleGeometry, triangleMaterial);
   group.add(triangle);
 
-  // Draw circle outline
   const outlineGeometry = new THREE.RingGeometry(size * 0.15, size * 0.17, 16);
   const outlineMaterial = new THREE.MeshBasicMaterial({
     color,
@@ -176,7 +173,6 @@ function drawPinnedSupport(
   outline.position.set(0, 0, 0);
   group.add(outline);
 
-  // Draw ground line
   const groundPoints = [
     new THREE.Vector3(-size / 2 - 0.1 * displayScale, -size, 0),
     new THREE.Vector3(size / 2 + 0.1 * displayScale, -size, 0),
@@ -201,12 +197,11 @@ function drawRollerSupport(
     subGroup.rotation.y = Math.PI / 2;
   }
 
-  // Draw triangle
   const trianglePoints = [
-    new THREE.Vector3(0, 0, 0), // Apex at node
-    new THREE.Vector3(-size / 2, -size * 0.7, 0), // Bottom left
-    new THREE.Vector3(size / 2, -size * 0.7, 0), // Bottom right
-    new THREE.Vector3(0, 0, 0), // Close the triangle
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(-size / 2, -size * 0.7, 0),
+    new THREE.Vector3(size / 2, -size * 0.7, 0),
+    new THREE.Vector3(0, 0, 0),
   ];
 
   const triangleGeometry = new THREE.BufferGeometry().setFromPoints(
@@ -216,7 +211,6 @@ function drawRollerSupport(
   const triangle = new THREE.Line(triangleGeometry, triangleMaterial);
   subGroup.add(triangle);
 
-  // Draw rollers (small circles)
   const rollerRadius = size * 0.1;
   const numRollers = 3;
   const rollerSpacing = size / (numRollers + 1);
@@ -232,7 +226,6 @@ function drawRollerSupport(
     roller.position.set(x, -size * 0.7 - rollerRadius, 0);
     subGroup.add(roller);
 
-    // Roller outline
     const outlineGeometry = new THREE.RingGeometry(
       rollerRadius,
       rollerRadius * 1.2,
@@ -247,7 +240,6 @@ function drawRollerSupport(
     subGroup.add(outline);
   }
 
-  // Draw ground line
   const groundY = -size * 0.7 - rollerRadius * 2.2;
   const groundPoints = [
     new THREE.Vector3(-size / 2 - 0.1 * displayScale, groundY, 0),

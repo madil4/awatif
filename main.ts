@@ -1,5 +1,4 @@
-// Positions are in meters and forces are in Kilo-Newton,
-// everything else propogate from these two assumptions
+// Positions are in meters and forces in kilonewtons; every other unit follows from these.
 import van from "vanjs-core";
 import {
   Components,
@@ -44,7 +43,6 @@ const geometry: Geometry = {
       [2, [7, 3, 0]],
       [3, [7, 7, 0]],
       [4, [3, 7, 0]],
-      // column tops, joined by the edge beams
       [5, [3, 3, 3]],
       [6, [7, 3, 3]],
       [7, [7, 7, 3]],
@@ -57,7 +55,6 @@ const geometry: Geometry = {
       [2, [2, 6]],
       [3, [3, 7]],
       [4, [4, 8]],
-      // edge beams
       [5, [5, 6]],
       [6, [6, 7]],
       [7, [7, 8]],
@@ -173,8 +170,6 @@ const activeAnalysis = van.state<"linear" | "nonlinear">("linear");
 
 setupUndo({ geometry, components });
 
-// Events
-// Analysis events
 let latestAnalysis = 0;
 
 van.derive(async () => {
@@ -189,7 +184,6 @@ van.derive(async () => {
   const warningPayload = unassignedLines.length > 0 ? { unassignedLines } : {};
 
   try {
-    // Mesh events
     const meshData = getMesh({
       geometry: {
         points: geometry.points.val,
@@ -203,7 +197,6 @@ van.derive(async () => {
     mesh.elements.val = meshData.elements;
     mesh.geometryMapping.val = meshData.geometryMapping;
 
-    // Loads events
     mesh.loads.val = getLoads({
       components: components.val,
       geometryMapping: mesh.geometryMapping.val,
@@ -213,28 +206,24 @@ van.derive(async () => {
       elements: mesh.elements.val,
     });
 
-    // Supports events
     mesh.supports.val = getSupports({
       components: components.val,
       geometryMapping: mesh.geometryMapping.val,
       templates,
     });
 
-    // Releases events
     mesh.releases.val = getReleases({
       components: components.val,
       geometryMapping: mesh.geometryMapping.val,
       templates,
     });
 
-    // Local axes events
     const localAxes = getLocalAxes({
       components: components.val,
       geometryMapping: mesh.geometryMapping.val,
       templates,
     });
 
-    // Elements properties events
     // A 90° section rotation is modelled by swapping Iz/Iy before the solve
     mesh.elementsProps.val = applyLocalAxesToProps(
       getElementsProps({
@@ -245,7 +234,6 @@ van.derive(async () => {
       localAxes,
     );
 
-    // Positions events
     const result = getPositionsAndForcesCpp(
       mesh.nodes.val,
       mesh.elements.val,
@@ -294,7 +282,6 @@ van.derive(async () => {
   }
 });
 
-// Designs events
 van.derive(() => {
   geometry.designs.val = getDesigns({
     mesh: {
@@ -308,7 +295,6 @@ van.derive(() => {
   });
 });
 
-// Components events
 const componentsBarMode = van.state<ComponentsType | null>(null);
 van.derive(() => {
   if (componentsBarMode.val === ComponentsType.LOADS) display.loads.val = true;
@@ -316,7 +302,6 @@ van.derive(() => {
     display.supports.val = true;
 });
 
-// Canvas events
 const canvas = van.state<HTMLDivElement | null>(null);
 const canvasButton = van.state<string | null>(null);
 van.derive(() => {
@@ -338,7 +323,6 @@ van.derive(() => {
   }
 });
 
-// HTML structure
 document.body.append(
   getLayout({
     viewer: getViewer({ geometry, mesh, components, display, templates }),

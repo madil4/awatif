@@ -24,7 +24,6 @@ export function getParameters({
   const templateContent = van.state<TemplateResult | null>(null);
   const params = van.state<Record<string, unknown> | null>(null);
 
-  // Render parameters
   van.derive(() => {
     templateContent.val = null;
     params.val = null;
@@ -46,7 +45,6 @@ export function getParameters({
     });
   });
 
-  // Update components when parameters change
   van.derive(() => {
     const active = activeComponent.val;
     if (!params.val || active === null) {
@@ -67,7 +65,6 @@ export function getParameters({
 
     if (!hasChanges) return;
 
-    // Update the component with new params
     const updatedComponents = currentComponents.map((comp, i) =>
       i === active.index ? { ...comp, params: { ...params.val } } : comp,
     );

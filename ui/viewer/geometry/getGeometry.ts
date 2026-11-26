@@ -25,7 +25,6 @@ export function getGeometry({
 }): THREE.Group {
   const group = new THREE.Group();
 
-  /* ---- Constants ---- */
   const GEOMETRY_COLOR = new THREE.Color("yellow");
   const POINT_SIZE = 7;
 
@@ -37,18 +36,15 @@ export function getGeometry({
     DISABLED,
   }
 
-  /* ---- State Management ---- */
   const mode = van.state<Mode>(Mode.EDIT);
   let dragPoint: number | null = null; // Point ID
   let appendPoint: number | null = null; // Point ID
   let isPointerDown = false;
   let pointerDownPos: { x: number; y: number } | null = null;
 
-  // Selection box state
   let selectionStart: { x: number; y: number } | null = null;
   let selectionEnd: { x: number; y: number } | null = null;
 
-  // Selection box DOM element
   const selectionBox = document.createElement("div");
   selectionBox.style.cssText = `
     position: fixed;
@@ -60,7 +56,6 @@ export function getGeometry({
   `;
   document.body.appendChild(selectionBox);
 
-  // Coordinate tooltip DOM element
   const coordTooltip = document.createElement("div");
   coordTooltip.style.cssText = `
     position: fixed;
@@ -103,9 +98,6 @@ export function getGeometry({
     }
   });
 
-  /* ---- Rendering ---- */
-
-  // Render lines
   const lines = new THREE.LineSegments(
     new THREE.BufferGeometry(),
     new THREE.LineBasicMaterial({ color: GEOMETRY_COLOR, depthTest: false }),
@@ -154,7 +146,6 @@ export function getGeometry({
     }
   });
 
-  // Render points
   const points = new THREE.Points(
     new THREE.BufferGeometry(),
     new THREE.PointsMaterial({
@@ -188,7 +179,6 @@ export function getGeometry({
     render();
   });
 
-  // Render selected lines highlight
   const SELECTION_COLOR = new THREE.Color("cyan");
   const selectedLines = new THREE.LineSegments(
     new THREE.BufferGeometry(),
@@ -234,7 +224,6 @@ export function getGeometry({
     render();
   });
 
-  // Render selected points highlight
   const selectedPoints = new THREE.Points(
     new THREE.BufferGeometry(),
     new THREE.PointsMaterial({
@@ -275,7 +264,6 @@ export function getGeometry({
     render();
   });
 
-  /* ---- Mouse Events ---- */
   const pointer = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
   raycaster.params.Line = { threshold: 0.15 * displayScale.rawVal };
@@ -334,18 +322,16 @@ export function getGeometry({
     isPointerDown = true;
     pointerDownPos = { x: e.clientX, y: e.clientY };
     if (controls) controls.enabled = false;
-    // Convert hit index to point ID
     const hitIndex = hits[0].index ?? null;
     if (hitIndex !== null) {
       const pointsEntries = Array.from(geometry.points.val.entries());
       if (hitIndex < pointsEntries.length) {
-        dragPoint = pointsEntries[hitIndex][0]; // Get the key (ID)
+        dragPoint = pointsEntries[hitIndex][0];
       }
     }
   });
 
   rendererElm.addEventListener("pointermove", (e: PointerEvent) => {
-    // Update pointer position
     const rect = rendererElm.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
@@ -361,7 +347,6 @@ export function getGeometry({
 
     if (mode.val === Mode.DISABLED) return;
 
-    // Update hit point on grid
     const gridHits = raycaster.intersectObject(gridObj, false);
     if (gridHits.length) {
       const snap = getSnapFunction();
@@ -376,7 +361,6 @@ export function getGeometry({
       hitPoint.val = null;
     }
 
-    // Handle drag mode transition
     if (isPointerDown && mode.val === Mode.EDIT) {
       const hits = raycaster.intersectObject(points, false);
       if (hits.length) {
@@ -456,7 +440,7 @@ export function getGeometry({
         if (hitIndex !== null) {
           const pointsEntries = Array.from(geometry.points.val.entries());
           if (hitIndex < pointsEntries.length) {
-            appendPoint = pointsEntries[hitIndex][0]; // Get the key (ID)
+            appendPoint = pointsEntries[hitIndex][0];
           }
         }
       } else if (wasClick) {
@@ -497,19 +481,17 @@ export function getGeometry({
     right: number,
     bottom: number,
   ): boolean {
-    // Check if either endpoint is inside the box
     const p1InBox =
       p1.x >= left && p1.x <= right && p1.y >= top && p1.y <= bottom;
     const p2InBox =
       p2.x >= left && p2.x <= right && p2.y >= top && p2.y <= bottom;
     if (p1InBox || p2InBox) return true;
 
-    // Check if line crosses any edge of the box
     const edges: [number, number, number, number][] = [
-      [left, top, right, top], // top
-      [left, bottom, right, bottom], // bottom
-      [left, top, left, bottom], // left
-      [right, top, right, bottom], // right
+      [left, top, right, top],
+      [left, bottom, right, bottom],
+      [left, top, left, bottom],
+      [right, top, right, bottom],
     ];
 
     for (const [x1, y1, x2, y2] of edges) {
@@ -551,7 +533,6 @@ export function getGeometry({
     const pointsMap = geometry.points.rawVal;
     const linesMap = geometry.lines.rawVal;
 
-    // Find points in box
     const pointsInBox: number[] = [];
     pointsMap.forEach((point, pointId) => {
       const screen = toScreenCoords(point);
@@ -565,7 +546,6 @@ export function getGeometry({
       }
     });
 
-    // Find lines in box
     const linesInBox: number[] = [];
     linesMap.forEach((line, lineId) => {
       const [startId, endId] = line;
@@ -585,12 +565,10 @@ export function getGeometry({
     const currentLines = geometry.selection.rawVal?.lines ?? [];
 
     if (isAddMode) {
-      // Add to selection
       const newPoints = [...new Set([...currentPoints, ...pointsInBox])];
       const newLines = [...new Set([...currentLines, ...linesInBox])];
       geometry.selection.val = { points: newPoints, lines: newLines };
     } else {
-      // Remove from selection
       const newPoints = currentPoints.filter((id) => !pointsInBox.includes(id));
       const newLines = currentLines.filter((id) => !linesInBox.includes(id));
       geometry.selection.val = { points: newPoints, lines: newLines };
@@ -610,21 +588,19 @@ export function getGeometry({
 
     const pointHits = raycaster.intersectObject(points, false);
 
-    // Remove point
     if (pointHits.length) {
       if (mode.val === Mode.EDIT) {
         const hitIndex = pointHits[0].index ?? null;
         if (hitIndex !== null) {
           const pointsEntries = Array.from(geometry.points.val.entries());
           if (hitIndex < pointsEntries.length) {
-            handleRemovePoint(pointsEntries[hitIndex][0]); // Get the key (ID)
+            handleRemovePoint(pointsEntries[hitIndex][0]);
           }
         }
       }
       return;
     }
 
-    // Exit modes
     if (pointHits.length) return;
 
     if (mode.val === Mode.APPEND) {
@@ -642,10 +618,8 @@ export function getGeometry({
 
     if (!pointsMap.has(pointId)) return;
 
-    // Remove the point
     pointsMap.delete(pointId);
 
-    // Filter out lines that reference this point
     const adjustedLines = new Map<number, [number, number]>();
     linesMap.forEach((line, id) => {
       if (line[0] !== pointId && line[1] !== pointId) {
@@ -661,7 +635,6 @@ export function getGeometry({
       return;
     }
 
-    // Remove unused points
     const usedPointIds = new Set<number>();
     adjustedLines.forEach((line) => {
       usedPointIds.add(line[0]);
@@ -697,7 +670,6 @@ export function getGeometry({
 
     if (currentPoint.every((val: number, i: number) => val === hp[i])) return;
 
-    // Check if a point with this position already exists
     let targetId: number | null = null;
     for (const [id, point] of pointsMap) {
       if (point.every((val: number, i: number) => val === hp[i])) {
@@ -707,14 +679,12 @@ export function getGeometry({
     }
 
     if (targetId === null) {
-      // Create new point
       targetId = nextPointId++;
       const newPointsMap = new Map(pointsMap);
       newPointsMap.set(targetId, hp as [number, number, number]);
       geometry.points.val = newPointsMap;
     }
 
-    // Create new line
     const newLineId = nextLineId++;
     const newLinesMap = new Map(linesMap);
     newLinesMap.set(newLineId, [appendPoint, targetId]);
@@ -730,7 +700,6 @@ export function getGeometry({
     mode.val = Mode.APPEND;
     const pointsMap = geometry.points.rawVal;
 
-    // Check if a point with this position already exists
     for (const [id, point] of pointsMap) {
       if (point.every((val: number, i: number) => val === hp[i])) {
         appendPoint = id;
@@ -738,7 +707,6 @@ export function getGeometry({
       }
     }
 
-    // Create new point
     const newId = nextPointId++;
     const newPointsMap = new Map(pointsMap);
     newPointsMap.set(newId, hp as [number, number, number]);
@@ -763,8 +731,6 @@ export function getGeometry({
     }
   }
 
-  /* ---- Reactive Updates ---- */
-  // Drag point
   van.derive(() => {
     if (mode.val !== Mode.DRAG || dragPoint === null || hitPoint.val === null)
       return;
@@ -784,7 +750,6 @@ export function getGeometry({
     geometry.points.val = newPointsMap;
   });
 
-  // Show marker
   const marker = new THREE.Points(
     new THREE.BufferGeometry().setAttribute(
       "position",
@@ -811,7 +776,6 @@ export function getGeometry({
     marker.visible = isMarkerVisible;
     marker.position.set(...(hitPoint.val as [number, number, number]));
 
-    // Update coordinate tooltip
     if (isMarkerVisible) {
       const [x, y] = hitPoint.val;
       let text = `(${x.toFixed(2)}, ${y.toFixed(2)})`;
@@ -829,7 +793,6 @@ export function getGeometry({
 
       coordTooltip.textContent = text;
 
-      // Position tooltip near the marker in screen space
       const vec = new THREE.Vector3(
         ...(hitPoint.val as [number, number, number]),
       );
@@ -848,7 +811,6 @@ export function getGeometry({
     render();
   });
 
-  // Show preview line
   const previewLine = new THREE.Line(
     new THREE.BufferGeometry(),
     new THREE.LineDashedMaterial({
@@ -898,7 +860,6 @@ export function getGeometry({
   return group;
 }
 
-// Helpers
 function getNextMapId<T>(items: ReadonlyMap<number, T>): number {
   if (items.size === 0) return 1;
 

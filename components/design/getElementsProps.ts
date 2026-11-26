@@ -36,7 +36,6 @@ export function getElementsProps({
         activeAnalysis: activeAnalysis ?? "linear",
       });
 
-      // Apply properties to all elements that map to this geometry line
       elementIndices.forEach((elementIdx) => {
         elementsProps.set(elementIdx, props);
       });

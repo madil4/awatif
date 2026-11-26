@@ -36,12 +36,10 @@ export function getSupports({
       const nodeIndices = geometryMapping.pointToNodes.get(pointId);
       if (!nodeIndices) return;
 
-      // Apply support to all nodes that map to this geometry point
       nodeIndices.forEach((nodeIdx) => {
         const existingSupport = supports.get(nodeIdx);
         if (existingSupport) {
-          // Combine supports if multiple components target the same node
-          // A DOF is restrained if ANY support restrains it
+          // Several supports on one node: a DOF is restrained if any of them restrains it
           supports.set(nodeIdx, [
             existingSupport[0] || support[0],
             existingSupport[1] || support[1],

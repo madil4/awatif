@@ -76,7 +76,7 @@ export function getPositionsAndForces(
     );
     let fLocal = multiply(kLocal, dxLocal) as number[];
 
-    // Zero out forces at released DOFs to guard against floating-point noise
+    // Zero released DOFs exactly; the solve leaves floating-point noise there
     const elementReleases = releases?.get(i);
     if (elementReleases) {
       const releasedDofMap = [4, 5, 10, 11]; // My_start, Mz_start, My_end, Mz_end
@@ -100,7 +100,6 @@ export function getPositionsAndForces(
   return { positions, internalForces };
 }
 
-// Helpers
 function getFreeIndices(
   supports: Mesh["supports"]["val"] | undefined,
   dof: number,

@@ -2,7 +2,6 @@ import { State } from "vanjs-core";
 import { TemplateResult } from "lit-html";
 import * as THREE from "three";
 
-// Load Cases
 export type LoadCase = "dead" | "live" | "wind";
 export type LoadCombination = "uls-live" | "uls-wind";
 export type LoadSelection = LoadCase | LoadCombination;

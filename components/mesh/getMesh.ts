@@ -2,13 +2,6 @@ import { Components, ComponentsType, Geometry, Mesh } from "../data-model";
 import { MeshTemplate } from "./data-model";
 import { applyImperfections } from "../imperfections/applyImperfections";
 
-/**
- * Converts geometry lines into mesh nodes and elements.
- *
- * For each line:
- * - If a mesh component is assigned → uses that component's template and params
- * - If no component → auto-applies a single element mesh (no subdivision)
- */
 export function getMesh({
   geometry,
   components,
@@ -37,7 +30,6 @@ export function getMesh({
   const imperfectionComponents =
     components.get(ComponentsType.IMPERFECTIONS) ?? [];
 
-  // Build mapping from lineId to its MESH component (if any)
   const lineToComponent = new Map<number, (typeof regularComponents)[number]>();
 
   regularComponents.forEach((component) => {
@@ -49,7 +41,6 @@ export function getMesh({
     });
   });
 
-  // Loop through all geometry lines
   geometry.lines.forEach((line, lineId) => {
     const [startId, endId] = line;
     const startPoint = geometry.points.get(startId);
@@ -60,7 +51,6 @@ export function getMesh({
     const component = lineToComponent.get(lineId);
 
     if (component) {
-      // Line has a MESH component - use template's getMesh
       const template = templates
         .get(ComponentsType.MESH)
         ?.get(component.templateId) as MeshTemplate<any>;
@@ -94,7 +84,6 @@ export function getMesh({
         lineToElements,
       );
     } else {
-      // No component: auto-apply a simple element (no subdivision)
       meshLineAsSimpleElement(
         lineId,
         startId,
@@ -126,7 +115,6 @@ export function getMesh({
   };
 }
 
-// Helpers
 function getOrCreateNodeForPoint(
   pointId: number,
   point: [number, number, number],
@@ -187,7 +175,7 @@ function meshLineWithTemplate(
 ) {
   const { nodes: parametricNodes, elements } = template.getMesh({ params });
 
-  // Build local-to-global index mapping to reuse shared nodes
+  // Map local to global indices so shared nodes are reused
   const localToGlobal = new Map<number, number>();
 
   parametricNodes.forEach(([t], localIdx) => {

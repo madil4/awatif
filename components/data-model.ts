@@ -1,7 +1,6 @@
 import type { State } from "vanjs-core";
 import { LoadCase } from "./loads/data-model";
 
-// Geometry
 export type Geometry = {
   points: State<Map<number, [number, number, number]>>;
   lines: State<Map<number, [number, number]>>;
@@ -14,7 +13,6 @@ export type Geometry = {
   designs: State<Map<number, any>>;
 };
 
-// Mesh
 export type Mesh = {
   nodes: State<number[][]>; // [[x, y, z], [x, y, z], ...]
   elements: State<number[][]>; // [[node1, node2], ...]
@@ -62,7 +60,6 @@ export type ElementProps = {
 export type Nodes = NonNullable<Mesh["nodes"]>["val"];
 export type Elements = NonNullable<Mesh["elements"]>["val"];
 
-// Components
 export enum ComponentsType {
   MESH,
   LOADS,

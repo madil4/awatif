@@ -77,7 +77,6 @@ export function getViewer({
     render,
   });
 
-  // Objects
   scene.add(getGrid({ grid, render }));
   scene.add(getAxes({ displayScale, render }));
 
