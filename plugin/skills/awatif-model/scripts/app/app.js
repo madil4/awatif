@@ -13,7 +13,7 @@ import "../../../awatif-ui/assets/awatif-ui.js";
 import logoUrl from "../../../awatif-ui/assets/logo.svg?url";
 import { createViewer } from "../../../awatif-ui/assets/awatif-viewer.js";
 import { createRoot } from "react-dom/client";
-import { ComponentsType, initTriangleMesh } from "@awatif/components";
+import { ComponentsType } from "@awatif/components";
 import { createEngine } from "../engine.ts";
 import { modelModule, exportName, modelName } from "virtual:awatif-app-config";
 import {
@@ -59,8 +59,6 @@ const FIELD_TYPE = {
 // ---------- engine ----------
 
 const config = pickConfig(modelModule, exportName);
-// Polygons drawn in the app need the Triangle mesher even if the file has none
-await initTriangleMesh();
 const initialModel = normalize(config);
 const engine = await createEngine({ ...config, ...initialModel });
 const extra = config.extraComponents ? { extraComponents: config.extraComponents } : {};
@@ -909,8 +907,8 @@ function App() {
     h("img", { src: logoUrl, alt: "", style: { height: "var(--space-5)", width: "auto" } }),
     h("span", { className: "h3", style: { whiteSpace: "nowrap" } }, modelName),
     h("span", { className: "sv-toolbar__sep" }),
-    h(SV.Button, { size: "sm", variant: "ghost", pressed: analysis === "linear", onClick: () => chooseAnalysis("linear") }, "Linear"),
-    h(SV.Button, { size: "sm", variant: "ghost", pressed: analysis === "nonlinear", onClick: () => chooseAnalysis("nonlinear") }, "Nonlinear"),
+    // Awatif runs linear static analysis only
+    h("span", { className: "ui", style: { whiteSpace: "nowrap" } }, "Linear static"),
     h(SV.Select, { "aria-label": "Load selection", options: loadOptions, value: activeLoad ?? "", onChange: chooseLoad }),
     h("span", { className: "sv-toolbar__sep" }),
     h(SV.Button, { size: "sm", variant: "ghost", pressed: !editing, onClick: () => setMode({ mode: "view", entry: null }) }, "Select"),

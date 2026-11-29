@@ -2,7 +2,9 @@
 
 Source: `scripts/engine.ts`, built on awatif's `createStates` and `runAnalysis`.
 Run it on a model with `scripts/analyze.mjs` (see SKILL.md); import `createEngine`
-directly only for studies the runner does not cover (parameter sweeps, nonlinear).
+directly only for studies the runner does not cover (parameter sweeps).
+Awatif is a linear static 3D frame engine: models with `polygons` or
+`analysis: "nonlinear"` are rejected.
 The engine is headless. The interactive app for the user is `scripts/serve.mjs`,
 which runs this same engine in the browser behind the `awatif-ui` interface
 (`scripts/app/`); never awatif's own UI (`createApp`, `@awatif/ui`).
@@ -65,7 +67,8 @@ Notes:
 - The first run uses the first load case. Results are for one load case or combination at a time; set each with `setActiveLoad` and `await next()`.
 - Call `next()` before the setter so the run is not missed: `const r = engine.next(); engine.setActiveLoad("ULS-1"); await r;`
 - Reactions oppose the applied loads: their sum is equal and opposite to the total load.
-- `nonlinear` runs on a hosted solver and needs network access.
+- Only `linear` runs: `setAnalysis("nonlinear")` throws, as do `createEngine` and `setModel` for a model with polygons.
+- `scripts/runAnalysis.ts` is the plugin's linear-only copy of awatif's `templates/runAnalysis.ts`, built on `@awatif/components`.
 
 ## `scripts/analyze.mjs` output
 

@@ -14,7 +14,7 @@ Each model lives in its own folder, `models/<model-name>/`, and ends up with:
 | `model.ts` | You | The model: exports one `AppConfig`. The source of truth; the scripts never overwrite it. |
 | `model.live.json` | `scripts/serve.mjs` (step 6), from the browser | The model as edited in the live app, in `AppConfig` shape. Written once the app opens in a browser, then on every edit. |
 
-Nothing else is created: no `models/index.ts`, no HTML, image or report files. The live app (a URL served by `serve.mjs`) is the deliverable.
+Nothing else is created: no `models/index.ts`, no HTML, image or report files. (Only when the plugin and temp folders are both read-only, e.g. under a sandbox, does `serve.mjs` keep its Vite cache in a hidden `.awatif-cache` folder next to the model.) The live app (a URL served by `serve.mjs`) is the deliverable.
 
 ## Workflow
 
@@ -27,7 +27,7 @@ Nothing else is created: no `models/index.ts`, no HTML, image or report files. T
    node <this skill's directory>/scripts/analyze.mjs models/<model-name>/model.ts
    ```
 
-   It runs every load case and load combination, prints displacements, reactions and line force envelopes. Pass `--export <name>` if the file exports more than one config.
+   It runs every load case and load combination, prints displacements, reactions and line force envelopes. Pass `--export <name>` if the file exports more than one config. The first run installs the plugin's npm dependencies (awatif, vite, three, react) into the plugin folder, which takes a minute; it needs network access to npm and GitHub.
 
 5. Check the results before handing over: the run succeeded, no line is listed without a design entry, and the reaction sums balance the applied loads. Fix the model and rerun if not.
 6. Launch the live app, which is the deliverable. Run it in the background and give the user the URL:
@@ -54,7 +54,7 @@ The app is laid out in the `awatif-ui` six regions: a toolbar, the model tree (l
 - **Edit the geometry.** Press **Edit geometry** in the toolbar. Drag a point to move it, click empty space to add a point, click a point and then where the line should end (a point or empty space), right-click a point or line to delete it. New points lie on the model's work plane (`display.workPlane`, default `XZ`) and snap to grid lines. Ctrl+Z (or **Undo**) undoes.
 - **Change parameters** in the inspector: an entry's name, template, geometry ids, load case and parameters (**Duplicate** copies it); a point's coordinates, support and loads; a line's end points, design member, release, mesh divisions and loads; a polygon's points and design member; combination factors; and the grid lines of a grid system (id, ordinate, shown, add and remove).
 - **Add or delete** load cases, combinations and component entries with the **Add** menu over the tree and **Delete** in the inspector.
-- **Switch** linear or nonlinear analysis and the load case or combination ("All loads" applies every load) in the toolbar.
+- **Switch** the load case or combination ("All loads" applies every load) in the toolbar. The analysis is linear static.
 - **Read results** in the drawer (Reactions, Displacements, governing line forces, Design utilization with Pass/Near limit/Fail) and in the inspector of a point or line. The viewport draws the deformed shape and the reactions; turn them and the loads on or off, and scale the deformation, in the Display panel. Its **Line results** select draws an internal force diagram on every member (Axial N, Shear Y/Z, Torsion, Bending Y/Z) with its values and a legend; bending sits on the tension side and N is positive in compression. The status bar shows the analysis status, lines without a design entry and the maximum displacement.
 - **Edits are autosaved** to `model.live.json` next to the model, in the `AppConfig` shape of `model.ts`: `points`, `lines` and `polygons` as `[id, value]` pairs, then `loadCases`, `loadCombinations` and the component fields (`loads`, `supports`, `design`, ...) with load cases by name. `model.ts` is never overwritten.
 - **`model.ts` is the starting point.** Saving it reloads the app from the file, which discards in-app edits. Before changing `model.ts` for the user, read `model.live.json` and fold in any edits they made in the app (its fields can replace the matching fields of the config).
@@ -64,8 +64,9 @@ The app is laid out in the `awatif-ui` six regions: a toolbar, the model tree (l
 
 - Do not invent loads, load cases or load combinations. Add them only when the user asks or the source gives explicit values.
 - Every line needs a design entry for the model to run.
-  - Known section and material supported by Awatif: use the matching template (`steel-member`, `concrete-member`, `timber-member`) with the actual section.
-  - Unknown or unsupported section or material (e.g. HSS, W shapes): use a `generic-member` placeholder. Omit `params` for defaults, or set `elasticity`, `area`, `momentInertiaZ`, `momentInertiaY`, `shearModulus`, `torsionalConstant`. State in the design member name that it is a `placeholder`.
+  - `generic-member` is the only design template: Awatif has no concrete, steel or timber templates and no section library, so no named section (W shapes, HSS, IPE, concrete or timber sizes) is supported. Every design entry is a `generic-member` placeholder.
+  - Omit `params` for the defaults, or set `elasticity`, `area`, `momentInertiaZ`, `momentInertiaY`, `shearModulus`, `torsionalConstant` (MPa, cm², cm⁴) only when the user gives them. State in the design member name that it is a `placeholder`.
+  - In the final reply, tell the user that the member design is a `generic-member` placeholder, and why (no section given, or the given section is not supported).
   - Do not size or check members.
 - Always define `gridLines` (a `grid-system` entry) before modelling, at the column lines, load positions, major transitions, lines of symmetry and floor/eaves levels, so the geometry follows the intended layout.
 - 2D frames lie in the XZ plane (Z up), the app's default work plane. For 3D models, set `display: { workPlane: "XY" }` so points drawn in the app land on the floor plan.
@@ -74,8 +75,9 @@ The app is laid out in the `awatif-ui` six regions: a toolbar, the model tree (l
 - Every viewer is three.js and interactive (orbit, pan, zoom, select). Never draw a model as a static image, SVG or 2D canvas. If the user wants a custom-branded viewer, build it with the `awatif-ui` skill, whose starter mounts the three.js viewer (`assets/awatif-viewer.js`). A model without loads still runs and gives zero results; say so instead of adding loads.
 - Never use the UI that ships inside the awatif library: not `createApp` (or anything else that `awatif/templates` exports from its index), `getViewer`, `getReport`, or anything from `@awatif/ui`. Every interface uses the `awatif-ui` design system and its viewer. Use awatif for analysis only: `createEngine` (`scripts/engine.ts`), or `createStates`/`runAnalysis` and `@awatif/components`. Type-only imports (`import type { AppConfig } from "awatif/templates"`) are fine. `serve.mjs` refuses to load a model that imports awatif's UI at runtime.
 - Loads act in the sign of their axis: gravity on `global-z` is a negative `w` or `Fz`.
-- The solver is 3D: every rigid-body motion must be restrained, including rotation about a member's own axis. `Linear solver failed` usually means a mechanism (e.g. a beam on `pinned` + `x-roller` with a generic member); restrain it at a support rather than changing loads.
+- Awatif models frames only (points and lines) with linear static analysis. Do not use `polygons` (shells, slabs, walls) or `analysis: "nonlinear"`; the engine rejects them. Model slabs and walls with lines, or say they are left out.
+- The solver is 3D: every rigid-body motion must be restrained, including rotation about a member's own axis. `Linear solver failed` usually means a mechanism, e.g. a beam on `pinned` + `x-roller`, or a 2D frame whose only supports are pins in one line. To keep a pin, use a `fixed` support plus a `releases` entry (`start` or `end`) on the member end at that support: it frees the bending moments but holds torsion. Do not change loads to get it to run.
 
 ## Examples
 
-- See `assets/templates` for built examples (`simpleBeam`, `portalFrame`, `flatSlab`, `demo`, `blank`).
+- See `assets/templates` for built examples (`simpleBeam`, `portalFrame`, `demo`, `blank`).

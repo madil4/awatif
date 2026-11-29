@@ -2,7 +2,8 @@
   "scripts": {
     "eval": "claude plugin eval . --scaffold --keep-temp --ablation none --model opus --judge-model sonnet --allow-tools Write Bash --no-publish",
     "eval:collect": "node scripts/collect-eval.mjs",
-    "eval:inspect": "node scripts/inspect-eval.mjs"
+    "eval:inspect": "node scripts/inspect-eval.mjs",
+    "postinstall": "node skills/awatif-model/scripts/deps.mjs"
   },
   "dependencies": {
     "awatif": "github:madil4/awatif#main",
@@ -11,9 +12,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "three": "^0.183.2",
-    "triangle-wasm": "^1.0.0",
     "vanjs-core": "^1.6.1",
-    "vite": "^8.3.4",
-    "vite-plugin-glsl": "^1.6.2"
+    "vite": "^8.3.4"
   }
 }

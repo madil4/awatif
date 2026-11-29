@@ -14,7 +14,7 @@ Units: positions in **meters**, forces in **kN**.
 | ------------------ | --------------------------------------- | ------------------------------------------------- |
 | `points`           | `Ided<Point>`                           | `Point = [x, y, z]`                               |
 | `lines`            | `Ided<Line>`                            | `Line = [pointId, pointId]`                       |
-| `polygons`         | `Ided<Polygon>`                         | `Polygon = number[]` (ordered point ids, min 3)   |
+| `polygons`         | `Ided<Polygon>`                         | Not supported: awatif 3.4+ is frame-only (no shells); leave empty |
 | `loadCases`        | `string[]`                              | Names; uuids generated                            |
 | `loadCombinations` | `LoadCombination[]`                     | `{ name, factors: Record<loadCaseName, number> }` |
 | `gridLines`        | `Entry[]`                               | `templateId: "grid-system"`                       |
@@ -32,7 +32,7 @@ Units: positions in **meters**, forces in **kN**.
 | Field           | Type                      | Default         | Notes                                                    |
 | --------------- | ------------------------- | --------------- | -------------------------------------------------------- |
 | `display`       | `DisplayOptions`          | see §5          |                                                          |
-| `analysis`      | `"linear" \| "nonlinear"` | `"linear"`      |                                                          |
+| `analysis`      | `"linear"`                | `"linear"`      | Linear static only; there is no nonlinear solver         |
 | `plugins`       | `Plugin[]`                | `[]`            | Templates join the built-ins, referenced by `templateId` |
 | `autoCenter`    | `boolean`                 | `true`          | `false` keeps grid framing and `display.displayScale`    |
 
@@ -67,12 +67,12 @@ type ActiveComponent = { type: ComponentsType; index: number } | null;
 
 | Value | Name                | Model field         | Built-in templates                                                                    |
 | ----- | ------------------- | ------------------- | ------------------------------------------------------------------------------------- |
-| 0     | `MESH`              | `mesh`              | `line-mesh`, `triangle-mesh`                                                          |
+| 0     | `MESH`              | `mesh`              | `line-mesh`                                                                           |
 | 1     | `LOADS`             | `loads`             | `point-load`, `distributed-load`                                                      |
 | 2     | `SUPPORTS`          | `supports`          | `point-support`                                                                       |
 | 3     | `RELEASES`          | `releases`          | `releases`                                                                            |
 | 4     | `ANALYSIS`          | —                   | none registered                                                                       |
-| 5     | `DESIGN`            | `design`            | `generic-member`, `generic-shell`, `concrete-member`, `steel-member`, `timber-member` |
+| 5     | `DESIGN`            | `design`            | `generic-member`                                                                      |
 | 6     | `IMPERFECTIONS`     | `imperfections`     | `imperfections`                                                                       |
 | 7     | `SPECIAL`           | —                   | none registered                                                                       |
 | 8     | `LOCAL_AXES`        | `localAxes`         | `local-axes`                                                                          |
@@ -89,7 +89,6 @@ Registry: `templates: Map<ComponentsType, Map<string, template>>` (`components/t
 | Type              | `templateId`       | `name`           | `geometryKind` | `params`                                                | `defaultParams`                  |
 | ----------------- | ------------------ | ---------------- | -------------- | ------------------------------------------------------- | -------------------------------- |
 | MESH              | `line-mesh`        | Line Mesh        | `line`         | `{ divisions: number }`                                 | `{ divisions: 8 }`               |
-| MESH              | `triangle-mesh`    | Triangle Mesh    | `polygon`      | `{ maxTriangleArea: number }`                           | `{ maxTriangleArea: 1 }`         |
 | LOADS             | `point-load`       | Point Load       | `point`        | `{ Fx, Fy, Fz, Mx, My, Mz: number }`                    | all `0`                          |
 | LOADS             | `distributed-load` | Distributed Load | `line`         | `{ w: number; direction }`                              | `{ w: 0, direction: "local-z" }` |
 | SUPPORTS          | `point-support`    | Point Support    | `point`        | `{ type }`                                              | `{ type: "pinned" }`             |
@@ -100,10 +99,6 @@ Registry: `templates: Map<ComponentsType, Map<string, template>>` (`components/t
 | LOAD_COMBINATIONS | `load-combination` | Load Combination | —              | `{ entries: { loadCaseId: string; factor: number }[] }` | `{ entries: [] }`                |
 | GRID_LINES        | `grid-system`      | Grid System      | —              | `{ x, y, z: GridLine[] }`                               | see below                        |
 | DESIGN            | `generic-member`   | Generic Frame    | `line`         | see below                                               | see below                        |
-| DESIGN            | `generic-shell`    | Generic Shell    | `polygon`      | see below                                               | see below                        |
-| DESIGN            | `concrete-member`  | Concrete Frame   | `line`         | see below                                               | see below                        |
-| DESIGN            | `steel-member`     | Steel Frame      | `line`         | see below                                               | see below                        |
-| DESIGN            | `timber-member`    | Timber Frame     | `line`         | see below                                               | see below                        |
 
 ### Enumerated params
 
@@ -163,38 +158,8 @@ Release `[My_start, Mz_start, My_end, Mz_end]`:
 |                   | `momentInertiaY`    | number                    | `32552`         | cm⁴           |
 |                   | `shearModulus`      | number                    | `13682`         | MPa           |
 |                   | `torsionalConstant` | number                    | `54912`         | cm⁴           |
-| `generic-shell`   | `elasticity`        | number                    | `32836`         | MPa           |
-|                   | `poissonRatio`      | number                    | `0.2`           |               |
-|                   | `thickness`         | number                    | `50`            | mm            |
-| `concrete-member` | `width`             | number                    | `350`           | mm (b)        |
-|                   | `depth`             | number                    | `350`           | mm (h)        |
-|                   | `concreteGrade`     | string                    | `"C30"`         |               |
-|                   | `steelGrade`        | string                    | `"S500"`        |               |
-|                   | `steelArea`         | number                    | `2500`          | mm² (As)      |
-|                   | `cover`             | number                    | `30`            | mm (cnom)     |
-|                   | `lengthFactor?`     | number                    | `2`             | l0/l          |
-|                   | `creepCoefficient`  | number                    | `0`             | φef           |
-|                   | `braced`            | boolean                   | `true`          |               |
-|                   | `stirrupArea`       | number                    | `500`           | mm²/m (Asw/s) |
-| `steel-member`    | `profile`           | string                    | `"IPE 300"`     |               |
-|                   | `steelGrade`        | string                    | `"S235"`        |               |
-|                   | `lengthFactor?`     | number                    | `1`             | l₀/l          |
-| `timber-member`   | `width`             | number                    | `100`           | mm (b)        |
-|                   | `depth`             | number                    | `200`           | mm (h)        |
-|                   | `timberClass`       | string                    | `"C24"`         |               |
-|                   | `serviceClass`      | `1 \| 2 \| 3`             | `1`             |               |
-|                   | `loadDurationClass` | `TimberLoadDurationClass` | `"medium-term"` |               |
-|                   | `lengthFactor?`     | number                    | `1`             | l₀/l          |
 
-Design value lists:
-
-| Param                                         | Values                                                                                                             |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| concrete `concreteGrade` (UI options)         | C12, C16, C20, C25, C30, C35, C40, C45, C50, C55, C60, C70, C80, C90                                               |
-| steel `steelGrade` (`STEEL_GRADES`, EN 10025) | S235 (fy 235, fu 360), S275 (275, 430), S355 (355, 510), S460 (460, 540)                                           |
-| steel `profile` (`STEEL_PROFILES`)            | `"IPE 80"`–`"IPE 600"` (18), `"HEA 100"`–`"HEA 600"` (19), `"HEB 100"`–`"HEB 600"` (19)                            |
-| timber `timberClass` (`TIMBER_CLASSES`)       | Solid (EN 338): C14, C16, C18, C20, C22, C24, C27, C30, C35, C40, C45, C50. Glulam (EN 14080): GL24h, GL28h, GL32h |
-| timber `loadDurationClass`                    | `"permanent"`, `"long-term"`, `"medium-term"`, `"short-term"`, `"instantaneous"`                                   |
+`generic-member` is the only design template: it supplies stiffness for the analysis and does no code checks. There are no concrete, steel or timber design templates (removed in awatif 3.4), so give any real section as `generic-member` params.
 
 ## 4. Template interfaces
 
@@ -208,14 +173,13 @@ Common to all: `name: string`, `defaultParams: Params`, `getParamsTemplate({ par
 | `LocalAxesTemplate<Params>`                        | `"line"`              | `getAngle({ params }) => 0 \| 90`                                                                                                                                                                                                                                                                                                       |
 | `ImperfectionsTemplate<Params>`                    | `"line"`              | —                                                                                                                                                                                                                                                                                                                                       |
 | `MeshTemplate<Params>`                             | `"line"`              | `getMesh({ params }) => { nodes, elements }` (parametric nodes along the line)                                                                                                                                                                                                                                                          |
-| `PolygonMeshTemplate<Params>`                      | `"polygon"`           | `getPolygonMesh({ points: [x,y,z][], params }) => { nodes, elements }` (3D nodes)                                                                                                                                                                                                                                                       |
 | `DesignTemplate<Params, Design>`                   | `"line" \| "polygon"` | `getParamsTemplate({ params, activeAnalysis })`; `getElementsProps({ params, activeAnalysis }) => ElementProps`; optional `getReport({ params, design }) => TemplateResult`; optional `getDesign({ params, lineElementForces, length, activeAnalysis, imperfections? }) => Design`; optional `getSection(params) => [number, number][]` |
 | `LoadCaseTemplate<Params = Record<string, never>>` | —                     | —                                                                                                                                                                                                                                                                                                                                       |
 | `LoadCombinationTemplate`                          | —                     | `getParamsTemplate({ params, components? })`                                                                                                                                                                                                                                                                                            |
 | `GridSystemTemplate`                               | —                     | —                                                                                                                                                                                                                                                                                                                                       |
 
 ```ts
-type ActiveAnalysis = "linear" | "nonlinear";
+type ActiveAnalysis = "linear" | "nonlinear"; // only "linear" runs
 type LineElementForces = {
   elementIndices: number[];
   elementForces: InternalForces[];
@@ -326,22 +290,14 @@ type InternalForces = {
 };
 ```
 
-### Nonlinear solver settings
-
-```ts
-type SimSettings = { tol: number; maximum_iter: number };
-defaultSimSettings = { tol: 1e-3, maximum_iter: 500 }; // hosted solver caps maximum_iter at 500
-```
-
-## 8. Example models (awatif `templates/models/`; all but `customComponent` are copied to `awatif-model`'s `assets/templates`)
+## 8. Example models (`awatif-model`'s `assets/templates`, updated for awatif 3.4)
 
 | Export                          | Contents                                                                                                                                                                                           |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `blank`                         | `loadCases: ["Dead"]`                                                                                                                                                                              |
-| `simpleBeam`                    | 6 m beam, 3 points / 2 lines, Dead+Live, ULS+SLS, pinned + x-roller, point load, `line-mesh`, `concrete-member`                                                                                    |
-| `portalFrame`                   | 6 × 4 m frame, `grid-system`, Dead+Live+Wind, 2 ULS combinations, fixed bases, `distributed-load`, `line-mesh`, `concrete-member`                                                                  |
-| `flatSlab`                      | 5 × 4 m polygon, pinned corners, `triangle-mesh` (`maxTriangleArea: 0.25`), `generic-shell`, `display: { workPlane: "XY", view2D: false }`                                                         |
-| `demo`                          | the model `main.ts` runs                                                                                                                                                                           |
+| `simpleBeam`                    | 6 m beam, 3 points / 2 lines, Dead+Live, ULS+SLS, pin (fixed support + `start` release, so torsion is restrained) + x-roller, point load, `line-mesh`, `generic-member`                                                                                    |
+| `portalFrame`                   | 6 × 4 m frame, `grid-system`, Dead+Live+Wind, 2 ULS combinations, fixed bases, `distributed-load`, `line-mesh`, `generic-member`                                                                  |
+| `demo`                          | 6 × 4 × 3 m 3D frame: 4 fixed columns, 4 edge beams, Dead+Live+Wind, 2 ULS combinations, `generic-member`, `display: { workPlane: "XY" }`                                                                                                                                                                           |
 | `customComponent`, `snowPlugin` | duopitch frame with plugin template `snow:snow-load` (`LOADS`); `snowPlugin = definePlugin({ name: "awatif-plugin-snow", templates: { [ComponentsType.LOADS]: { "snow:snow-load": snowLoad } } })` |
 
 Minimal config:
@@ -362,7 +318,7 @@ export const model: AppConfig = {
       name: "Bases",
       templateId: "point-support",
       geometry: [1, 2],
-      params: { type: "pinned" },
+      params: { type: "fixed" },
     },
   ],
   loads: [
@@ -370,7 +326,7 @@ export const model: AppConfig = {
       name: "Roof",
       templateId: "distributed-load",
       geometry: [1],
-      params: { w: 20, direction: "global-z" },
+      params: { w: -20, direction: "global-z" }, // gravity: negative w
       loadCase: "Dead",
     },
   ],
@@ -382,6 +338,6 @@ export const model: AppConfig = {
       params: { divisions: 8 },
     },
   ],
-  design: [{ name: "Beam", templateId: "concrete-member", geometry: [1] }],
+  design: [{ name: "Beam (generic-member placeholder)", templateId: "generic-member", geometry: [1] }],
 };
 ```

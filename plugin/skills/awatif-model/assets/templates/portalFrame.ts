@@ -54,7 +54,7 @@ export const portalFrame: AppConfig = {
       name: "Roof Load",
       templateId: "distributed-load",
       geometry: [2],
-      params: { w: 20, direction: "global-z" },
+      params: { w: -20, direction: "global-z" },
       loadCase: "Dead",
     },
     {
@@ -77,8 +77,8 @@ export const portalFrame: AppConfig = {
 
   design: [
     {
-      name: "Concrete Frame",
-      templateId: "concrete-member",
+      name: "Frame (generic-member placeholder)",
+      templateId: "generic-member",
       geometry: [1, 2, 3],
     },
   ],

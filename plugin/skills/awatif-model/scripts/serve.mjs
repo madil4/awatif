@@ -12,25 +12,17 @@
 // Edits made in the app are saved to `model.live.json` next to the model, in
 // the AppConfig shape of model.ts, so they can be folded back into it. They do
 // not overwrite model.ts.
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+import { importDep, pluginRoot } from "./deps.mjs";
 
-const { createServer } = await import("vite").catch((e) => {
-  // Print the cause: a "native binding" error means node_modules was installed
-  // on another OS (e.g. Windows) than the one running this script (e.g. WSL)
-  console.error(`Cannot load vite: ${e.message}`);
-  console.error(`Run \`npm install\` in ${pluginRoot} on the OS that runs this script.`);
-  process.exit(2);
-});
-// The viewer is three.js (awatif-ui's AwatifViewer) and the UI is React; both are required
-for (const dep of ["three", "react", "react-dom"])
-  await import(dep).catch((e) => {
-    console.error(`${dep} is required for the live app: ${e.message}`);
-    console.error(`Run \`npm install\` in ${pluginRoot} on the OS that runs this script.`);
-    process.exit(2);
-  });
+// Vite, awatif and the UI libraries come from the plugin's own dependencies
+// (installed on first use). The viewer is three.js (awatif-ui's AwatifViewer)
+// and the UI is React; both are required
+const { createServer } = await importDep("vite");
+for (const dep of ["three", "react", "react-dom"]) await importDep(dep);
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -152,7 +144,10 @@ const awatifApp = {
 
 const server = await createServer({
   root: pluginRoot,
-  configFile: join(pluginRoot, "vite.config.mjs"),
+  // No config file, and the dependency cache wherever it can be written: the
+  // plugin folder and the temp folder can be read-only under a sandbox
+  configFile: false,
+  cacheDir: writableCacheDir(),
   logLevel: "error",
   plugins: [awatifApp],
   // Scan only the app (the plugin root holds other HTML files), and pre-bundle
@@ -167,3 +162,23 @@ const server = await createServer({
 await server.listen();
 const [url] = server.resolvedUrls.local;
 console.log(`Awatif app for ${modelPath}\n  ${url}\nEdits in the app are saved to ${livePath}\nPress Ctrl+C to stop.`);
+
+function writableCacheDir() {
+  const candidates = [
+    join(pluginRoot, "node_modules", ".vite"),
+    join(tmpdir(), "awatif-vite", createHash("sha1").update(pluginRoot).digest("hex").slice(0, 12)),
+    join(dirname(modelPath), ".awatif-cache"),
+  ];
+  for (const dir of candidates) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      const probe = join(dir, `.probe-${process.pid}`);
+      writeFileSync(probe, "");
+      rmSync(probe);
+      return dir;
+    } catch {
+      // Not writable here; try the next one
+    }
+  }
+  return candidates[0];
+}

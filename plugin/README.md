@@ -4,13 +4,16 @@ Claude Code (and Codex) plugin for Awatif structural analysis.
 
 ## Install
 
-On Claude Code 2.1.275 or later, install in one step from the marketplace:
+The marketplace is `.claude-plugin/marketplace.json` at the root of the awatif repo:
 
 ```
-/plugin install awatif-structural --marketplace kaison428/awatif-plugin
+/plugin marketplace add madil4/awatif
+/plugin install awatif-structural@awatif-marketplace
 ```
 
-The scripts need the plugin's own dependencies: run `npm install` in the plugin root once.
+The scripts need the plugin's own npm dependencies (`awatif` from GitHub, `vite`, `three`, `react`, ...). `analyze.mjs` and `serve.mjs` install them into the plugin folder on first run (`scripts/deps.mjs`), so nothing has to be done by hand; `npm install` in the plugin root does the same.
+
+Awatif (3.4+) is a linear static 3D frame engine: points and lines, `generic-member` as the only design template, no polygons/shells and no nonlinear solver. The plugin follows that: `scripts/engine.ts` rejects polygons and nonlinear analysis, and `scripts/runAnalysis.ts` is a linear-only copy of awatif's `templates/runAnalysis.ts` (whose import of the removed nonlinear solver breaks the browser bundle).
 
 ## Skills
 
