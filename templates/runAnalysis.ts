@@ -1,4 +1,4 @@
-import van, { type State } from "vanjs-core";
+import van from "vanjs-core";
 import {
   ComponentsType,
   applyLocalAxesToForces,
@@ -8,7 +8,6 @@ import {
   getLoads,
   getLocalAxes,
   getMesh,
-  getNlPositionsAndForcesRemote,
   getPositionsAndForcesCpp,
   getReactions,
   getReleases,
@@ -29,7 +28,6 @@ export function runAnalysis({
   mesh,
   display,
   analysisStatus,
-  activeAnalysis,
   templates = builtInTemplates,
 }: {
   geometry: Geometry;
@@ -37,7 +35,6 @@ export function runAnalysis({
   mesh: Mesh;
   display: Display;
   analysisStatus: AnalysisStatus;
-  activeAnalysis: State<"linear" | "nonlinear">;
   // Built-ins plus any plugin templates; see `resolveTemplates`
   templates?: ComponentTemplates;
 }): void {
@@ -120,37 +117,14 @@ export function runAnalysis({
       );
 
       // Positions events
-      const selectedAnalysis = activeAnalysis.val;
-      if (selectedAnalysis === "nonlinear") {
-        analysisStatus.val = {
-          success: true,
-          loading: true,
-          ...warningPayload,
-        };
-      }
-
-      const result: {
-        positions: Mesh["positions"]["val"];
-        internalForces: Mesh["internalForces"]["val"];
-        iterationCount?: number;
-      } =
-        selectedAnalysis === "nonlinear"
-          ? await getNlPositionsAndForcesRemote(
-              mesh.nodes.val,
-              mesh.elements.val,
-              mesh.loads.val,
-              mesh.supports.val,
-              mesh.elementsProps.val,
-              mesh.releases.val,
-            )
-          : getPositionsAndForcesCpp(
-              mesh.nodes.val,
-              mesh.elements.val,
-              mesh.loads.val,
-              mesh.supports.val,
-              mesh.elementsProps.val,
-              mesh.releases.val,
-            );
+      const result = getPositionsAndForcesCpp(
+        mesh.nodes.val,
+        mesh.elements.val,
+        mesh.loads.val,
+        mesh.supports.val,
+        mesh.elementsProps.val,
+        mesh.releases.val,
+      );
 
       if (analysis !== latestAnalysis) return;
 
@@ -176,8 +150,6 @@ export function runAnalysis({
 
       analysisStatus.val = {
         success: true,
-        iterations:
-          selectedAnalysis === "nonlinear" ? result.iterationCount : undefined,
         ...warningPayload,
       };
     } catch (e) {
