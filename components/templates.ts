@@ -8,10 +8,6 @@ import { pointSupport } from "./supports/point-support/pointSupport";
 import { releases } from "./releases/releases/releases";
 import { localAxes } from "./local-axes/local-axes/localAxes";
 import { genericMember } from "./design/generic-member/genericMember";
-import { genericShell } from "./design/generic-shell/genericShell";
-import { concreteMember } from "./design/concrete-member/concreteMember";
-import { steelMember } from "./design/steel-member/steelMember";
-import { timberMember } from "./design/timber-member/timberMember";
 import { gridSystem } from "./grid-lines/grid-system/gridSystem";
 import { ComponentsType } from "./data-model";
 

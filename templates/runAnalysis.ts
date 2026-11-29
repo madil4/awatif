@@ -1,4 +1,4 @@
-import van, { type State } from "vanjs-core";
+import van from "vanjs-core";
 import {
   ComponentsType,
   applyLocalAxesToForces,
@@ -8,7 +8,6 @@ import {
   getLoads,
   getLocalAxes,
   getMesh,
-  getNlPositionsAndForcesRemote,
   getPositionsAndForcesCpp,
   getReactions,
   getReleases,
@@ -29,7 +28,6 @@ export function runAnalysis({
   mesh,
   display,
   analysisStatus,
-  activeAnalysis,
   templates = builtInTemplates,
 }: {
   geometry: Geometry;
@@ -37,7 +35,6 @@ export function runAnalysis({
   mesh: Mesh;
   display: Display;
   analysisStatus: AnalysisStatus;
-  activeAnalysis: State<"linear" | "nonlinear">;
   // Built-ins plus any plugin templates; see `resolveTemplates`
   templates?: ComponentTemplates;
 }): void {
@@ -49,16 +46,15 @@ export function runAnalysis({
     (components.val.get(ComponentsType.DESIGN) ?? []).forEach((c) => {
       // Only line-kind design components reference line IDs (polygon designs
       // reference polygon IDs, an independent number space)
-      const template = templates
-        .get(ComponentsType.DESIGN)
-        ?.get(c.templateId);
+      const template = templates.get(ComponentsType.DESIGN)?.get(c.templateId);
       if (template?.geometryKind !== "line") return;
       c.geometry.forEach((id) => assignedLineIds.add(id));
     });
     const unassignedLines = [...geometry.lines.val.keys()].filter(
       (id) => !assignedLineIds.has(id),
     );
-    const warningPayload = unassignedLines.length > 0 ? { unassignedLines } : {};
+    const warningPayload =
+      unassignedLines.length > 0 ? { unassignedLines } : {};
 
     try {
       // Mesh events
@@ -66,7 +62,6 @@ export function runAnalysis({
         geometry: {
           points: geometry.points.val,
           lines: geometry.lines.val,
-          polygons: geometry.polygons.val,
         },
         components: components.val,
         templates,
@@ -114,43 +109,19 @@ export function runAnalysis({
           components: components.val,
           geometryMapping: mesh.geometryMapping.val,
           templates,
-          elements: mesh.elements.val,
         }),
         localAxes,
       );
 
       // Positions events
-      const selectedAnalysis = activeAnalysis.val;
-      if (selectedAnalysis === "nonlinear") {
-        analysisStatus.val = {
-          success: true,
-          loading: true,
-          ...warningPayload,
-        };
-      }
-
-      const result: {
-        positions: Mesh["positions"]["val"];
-        internalForces: Mesh["internalForces"]["val"];
-        iterationCount?: number;
-      } =
-        selectedAnalysis === "nonlinear"
-          ? await getNlPositionsAndForcesRemote(
-              mesh.nodes.val,
-              mesh.elements.val,
-              mesh.loads.val,
-              mesh.supports.val,
-              mesh.elementsProps.val,
-              mesh.releases.val,
-            )
-          : getPositionsAndForcesCpp(
-              mesh.nodes.val,
-              mesh.elements.val,
-              mesh.loads.val,
-              mesh.supports.val,
-              mesh.elementsProps.val,
-              mesh.releases.val,
-            );
+      const result = getPositionsAndForcesCpp(
+        mesh.nodes.val,
+        mesh.elements.val,
+        mesh.loads.val,
+        mesh.supports.val,
+        mesh.elementsProps.val,
+        mesh.releases.val,
+      );
 
       if (analysis !== latestAnalysis) return;
 
@@ -176,8 +147,6 @@ export function runAnalysis({
 
       analysisStatus.val = {
         success: true,
-        iterations:
-          selectedAnalysis === "nonlinear" ? result.iterationCount : undefined,
         ...warningPayload,
       };
     } catch (e) {
@@ -189,7 +158,11 @@ export function runAnalysis({
       mesh.internalForces.val = new Map();
 
       const message = e instanceof Error ? e.message : String(e);
-      analysisStatus.val = { success: false, error: message, ...warningPayload };
+      analysisStatus.val = {
+        success: false,
+        error: message,
+        ...warningPayload,
+      };
     }
   });
 
