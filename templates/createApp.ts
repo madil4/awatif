@@ -3,7 +3,6 @@ import {
   ComponentsType,
   getReport,
   initPositionsAndForcesCpp,
-  initTriangleMesh,
   resolveTemplates,
   type Components,
   type Geometry,
@@ -43,7 +42,6 @@ export type App = {
 // propagates from these two assumptions.
 export async function createApp(config: AppConfig = {}): Promise<App> {
   await initPositionsAndForcesCpp();
-  await initTriangleMesh();
 
   // Built-in components plus whatever the app's plugins bring; from here on
   // nothing distinguishes the two
@@ -65,7 +63,6 @@ export async function createApp(config: AppConfig = {}): Promise<App> {
     mesh,
     display,
     analysisStatus,
-    activeAnalysis,
     templates: componentTemplates,
   });
 
