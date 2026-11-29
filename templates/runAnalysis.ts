@@ -46,16 +46,15 @@ export function runAnalysis({
     (components.val.get(ComponentsType.DESIGN) ?? []).forEach((c) => {
       // Only line-kind design components reference line IDs (polygon designs
       // reference polygon IDs, an independent number space)
-      const template = templates
-        .get(ComponentsType.DESIGN)
-        ?.get(c.templateId);
+      const template = templates.get(ComponentsType.DESIGN)?.get(c.templateId);
       if (template?.geometryKind !== "line") return;
       c.geometry.forEach((id) => assignedLineIds.add(id));
     });
     const unassignedLines = [...geometry.lines.val.keys()].filter(
       (id) => !assignedLineIds.has(id),
     );
-    const warningPayload = unassignedLines.length > 0 ? { unassignedLines } : {};
+    const warningPayload =
+      unassignedLines.length > 0 ? { unassignedLines } : {};
 
     try {
       // Mesh events
@@ -63,7 +62,6 @@ export function runAnalysis({
         geometry: {
           points: geometry.points.val,
           lines: geometry.lines.val,
-          polygons: geometry.polygons.val,
         },
         components: components.val,
         templates,
@@ -111,7 +109,6 @@ export function runAnalysis({
           components: components.val,
           geometryMapping: mesh.geometryMapping.val,
           templates,
-          elements: mesh.elements.val,
         }),
         localAxes,
       );
@@ -161,7 +158,11 @@ export function runAnalysis({
       mesh.internalForces.val = new Map();
 
       const message = e instanceof Error ? e.message : String(e);
-      analysisStatus.val = { success: false, error: message, ...warningPayload };
+      analysisStatus.val = {
+        success: false,
+        error: message,
+        ...warningPayload,
+      };
     }
   });
 

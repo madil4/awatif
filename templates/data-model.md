@@ -222,7 +222,7 @@ Common to all: `name: string`, `defaultParams: Params`, `getParamsTemplate({ par
 | `ImperfectionsTemplate<Params>` | `"line"` | — |
 | `MeshTemplate<Params>` | `"line"` | `getMesh({ params }) => { nodes, elements }` (parametric nodes along the line) |
 | `PolygonMeshTemplate<Params>` | `"polygon"` | `getPolygonMesh({ points: [x,y,z][], params }) => { nodes, elements }` (3D nodes) |
-| `DesignTemplate<Params, Design>` | `"line" \| "polygon"` | `getParamsTemplate({ params, activeAnalysis })`; `getElementsProps({ params, activeAnalysis }) => ElementProps`; optional `getReport({ params, design }) => TemplateResult`; optional `getDesign({ params, lineElementForces, length, activeAnalysis, imperfections? }) => Design`; optional `getSection(params) => [number, number][]` |
+| `DesignTemplate<Params, Design>` | `"line" \| "polygon"` | `getParamsTemplate({ params, activeAnalysis })`; `getElementsProps({ params }) => ElementProps`; optional `getReport({ params, design }) => TemplateResult`; optional `getDesign({ params, lineElementForces, length, activeAnalysis, imperfections? }) => Design`; optional `getSection(params) => [number, number][]` |
 | `LoadCaseTemplate<Params = Record<string, never>>` | — | — |
 | `LoadCombinationTemplate` | — | `getParamsTemplate({ params, components? })` |
 | `GridSystemTemplate` | — | — |
