@@ -4,18 +4,11 @@
 //
 // Usage: node analyze.mjs <path/to/model.ts> [--export <name>]
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+import { join, resolve } from "node:path";
+import { importDep, pluginRoot } from "./deps.mjs";
 
-// Vite and awatif come from the plugin's own dependencies
-const { runnerImport } = await import("vite").catch((e) => {
-  // Print the cause: a "native binding" error means node_modules was installed
-  // on another OS (e.g. Windows) than the one running this script (e.g. WSL)
-  console.error(`Cannot load vite: ${e.message}`);
-  console.error(`Run \`npm install\` in ${pluginRoot} on the OS that runs this script.`);
-  process.exit(2);
-});
+// Vite and awatif come from the plugin's own dependencies (installed on first use)
+const { createServer, createServerModuleRunner } = await importDep("vite");
 
 const args = process.argv.slice(2);
 const option = (flag) => {
@@ -41,12 +34,20 @@ globalThis.fetch = (input, init) => {
   return nodeFetch(input, init);
 };
 
-const viteConfig = { root: pluginRoot, configFile: false, logLevel: "error" };
-const { module: engineModule } = await runnerImport(
-  join(pluginRoot, "skills/awatif-model/scripts/engine.ts"),
-  viteConfig,
-);
-const { module: modelModule } = await runnerImport(modelPath, viteConfig);
+// A module runner that stays open for the whole run: the solver's wasm loader
+// imports modules lazily (on its first call), after the model is loaded
+const server = await createServer({
+  root: pluginRoot,
+  configFile: false,
+  logLevel: "error",
+  appType: "custom",
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  optimizeDeps: { noDiscovery: true, include: [] },
+  plugins: [pluginResolver()],
+});
+const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
+const engineModule = await runner.import(join(pluginRoot, "skills/awatif-model/scripts/engine.ts"));
+const modelModule = await runner.import(modelPath);
 
 const config = pickConfig(modelModule, exportName);
 const engine = await engineModule.createEngine(config);
@@ -65,7 +66,24 @@ for (const name of loadNames.length ? loadNames : [null]) {
 }
 
 print(runs);
+await runner.close();
+await server.close();
 process.exit(runs.every((r) => r.status.success) ? 0 : 1);
+
+// The model lives in the user's project, which has no node_modules of its own:
+// resolve its bare imports (awatif, @awatif/components, ...) from the plugin
+function pluginResolver() {
+  const toUrl = (path) => path.replaceAll("\\", "/");
+  return {
+    name: "awatif-plugin-resolver",
+    enforce: "pre",
+    resolveId(source, importer, options) {
+      const bare = !/^([./\\]|\0|[a-zA-Z]:|\/)/.test(source) && !source.startsWith("virtual:");
+      if (bare && importer && !importer.startsWith("\0") && !toUrl(importer).startsWith(toUrl(pluginRoot)))
+        return this.resolve(source, join(pluginRoot, "package.json"), { ...options, skipSelf: true });
+    },
+  };
+}
 
 function setAndWait(engine, name) {
   const next = engine.next();

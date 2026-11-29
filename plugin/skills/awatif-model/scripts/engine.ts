@@ -1,7 +1,6 @@
 import van, { type State } from "vanjs-core";
 import {
   initPositionsAndForcesCpp,
-  initTriangleMesh,
   resolveTemplates,
   type ComponentTemplates,
   type Components,
@@ -15,7 +14,7 @@ import {
   createStates,
   type LoadCaseIds,
 } from "awatif/templates/createStates";
-import { runAnalysis } from "awatif/templates/runAnalysis";
+import { runAnalysis } from "./runAnalysis";
 import type { AppConfig, Model } from "awatif/templates/data-model";
 
 export type Results = {
@@ -66,9 +65,11 @@ export type Engine = {
 // Positions are in meters and forces are in Kilo-Newton, everything else
 // propagates from these two assumptions.
 export async function createEngine(config: AppConfig = {}): Promise<Engine> {
+  // Awatif (3.4+) is a linear static 3D frame tool: no polygons (shells) and
+  // no nonlinear solver. Fail early with a clear message instead of a run
+  // that silently ignores part of the model.
+  assertSupported(config);
   await initPositionsAndForcesCpp();
-  // Polygons need the Triangle WASM; frame-only models run without it
-  if (hasPolygons(config)) await initTriangleMesh();
 
   const templates = resolveTemplates(config.plugins);
   const { geometry, components, display, mesh, loadCaseIds } =
@@ -145,6 +146,7 @@ export async function createEngine(config: AppConfig = {}): Promise<Engine> {
     next,
 
     setModel(model) {
+      assertSupported(model);
       // Keep the active load case or combination across edits when it still exists
       // (`null`, every load applied, stays `null`)
       const allLoads = display.activeLoadSelection.val === null;
@@ -193,6 +195,8 @@ export async function createEngine(config: AppConfig = {}): Promise<Engine> {
     },
 
     setAnalysis(analysis) {
+      if (analysis !== "linear")
+        throw new Error("Awatif only runs linear static analysis; nonlinear is not available.");
       activeAnalysis.val = analysis;
     },
 
@@ -230,10 +234,15 @@ export async function createEngine(config: AppConfig = {}): Promise<Engine> {
   };
 }
 
-function hasPolygons(config: AppConfig): boolean {
+function assertSupported(config: AppConfig & { analysis?: string }): void {
   const polygons = config.polygons;
-  if (!polygons) return false;
-  return polygons instanceof Map ? polygons.size > 0 : polygons.length > 0;
+  const size = !polygons ? 0 : polygons instanceof Map ? polygons.size : polygons.length;
+  if (size > 0)
+    throw new Error(
+      "Awatif models frames only: polygons (shells, slabs, walls) are not supported. Model them with lines.",
+    );
+  if (config.analysis && config.analysis !== "linear")
+    throw new Error("Awatif only runs linear static analysis; set `analysis: \"linear\"` or omit it.");
 }
 
 // Load combination name -> id; combinations get uuids in createComponents

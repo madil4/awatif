@@ -1,6 +1,8 @@
 import type { AppConfig } from "awatif/templates";
 
-// A 6 m simply supported beam with a mid-span point load
+// A 6 m simply supported beam with a mid-span point load. The solver is 3D, so
+// a pinned + roller beam can spin about its own axis: the left end is fixed
+// against torsion and released in bending (My, Mz) to act as a pin.
 export const simpleBeam: AppConfig = {
   points: [
     [0, 0, 0],
@@ -20,10 +22,10 @@ export const simpleBeam: AppConfig = {
 
   supports: [
     {
-      name: "Pinned",
+      name: "Pin (fixed + end release)",
       templateId: "point-support",
       geometry: [1],
-      params: { type: "pinned" },
+      params: { type: "fixed" },
     },
     {
       name: "Roller",
@@ -43,6 +45,15 @@ export const simpleBeam: AppConfig = {
     },
   ],
 
+  releases: [
+    {
+      name: "Pin at Left End",
+      templateId: "releases",
+      geometry: [1],
+      params: { type: "start" },
+    },
+  ],
+
   mesh: [
     {
       name: "Beam Mesh",
@@ -54,8 +65,8 @@ export const simpleBeam: AppConfig = {
 
   design: [
     {
-      name: "Concrete Beam",
-      templateId: "concrete-member",
+      name: "Beam (generic-member placeholder)",
+      templateId: "generic-member",
       geometry: [1, 2],
     },
   ],
