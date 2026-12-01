@@ -2,6 +2,8 @@
 
 The source-available harness for agentic structural engineering: model, solve and report 3D frames.
 
+Want an agent for your own workflow? The four-week course [Become an Agentic Structural Engineer](https://awatif.co/) shows you how to build one from a repetitive task in your own projects.
+
 | Path | What it is |
 | --- | --- |
 | `components/` | The engineering core: `analysis` (C++/WASM linear solver and a TypeScript reference), `design`, `mesh`, `loads`, `supports`, `releases`, `local-axes`, `imperfections`. |
@@ -14,7 +16,7 @@ npm install
 npm run dev     # also: test, build
 ```
 
-Requires Node.js 22+. Want an agent for your own workflow? See the [course](https://awatif.co/course/).
+Requires Node.js 22+.
 
 ## License
 
