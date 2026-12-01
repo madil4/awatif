@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "awatif-structural",
-      "source": "./plugin",
+      "source": "./",
       "description": "Claude Code plugin for working with Awatif structural analysis"
     }
   ]

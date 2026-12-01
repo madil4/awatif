@@ -1,27 +1,20 @@
 {
-  "name": "awatif",
-  "description": "The source-available harness for agentic structural engineering",
-  "version": "4.0.0",
-  "author": "Mohamed Adil",
-  "license": "SEE LICENSE IN LICENSE",
-  "type": "module",
   "scripts": {
-    "dev": "vite --open",
-    "build": "vite build",
-    "preview": "vite preview --open",
-    "test": "vitest",
-    "build:wasm": "em++ ./components/analysis/l-solver/cpp/lSolver.cpp -o ./components/analysis/l-solver/cpp/built/lSolver.js -O3 -s ASSERTIONS -s ALLOW_MEMORY_GROWTH -s MODULARIZE -s EXPORT_ES6 -s EXPORTED_FUNCTIONS=_malloc,_free,_lSolve -s EXPORTED_RUNTIME_METHODS=HEAPF64,HEAPU32,HEAPU8,HEAP32 -I /Users/mohamed/Applications/eigen/"
+    "eval": "claude plugin eval . --scaffold --keep-temp --ablation none --model opus --judge-model sonnet --allow-tools Write Bash --no-publish",
+    "eval:collect": "node scripts/collect-eval.mjs",
+    "eval:inspect": "node scripts/inspect-eval.mjs",
+    "postinstall": "node skills/awatif-model/scripts/deps.mjs"
   },
   "dependencies": {
-    "@awatif/components": "file:./components",
-    "@awatif/ui": "file:./ui",
-    "vanjs-core": "^1.6.0"
-  },
-  "devDependencies": {
-    "vite": "^8.0.8",
-    "vite-plugin-glsl": "^1.6.1"
-  },
-  "engines": {
-    "node": ">=22"
+    "@awatif/components": "file:./vendor/components",
+    "@awatif/ui": "file:./vendor/ui",
+    "awatif": "file:./vendor/awatif",
+    "lit-html": "^3.3.3",
+    "mathjs": "^15.2.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "^0.183.2",
+    "vanjs-core": "^1.6.1",
+    "vite": "^8.3.4"
   }
 }
