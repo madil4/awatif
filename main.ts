@@ -1,5 +1,4 @@
-// Positions are in meters and forces are in Kilo-Newton,
-// everything else propogate from these two assumptions
+// Positions are in meters and forces in kilonewtons; every other unit follows from these.
 import { createApp, customComponent } from "./templates";
 
 await createApp(customComponent);

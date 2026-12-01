@@ -45,7 +45,6 @@ export function getPointResults({
     const arrowHeadWidth = 0.1 * s;
     const offsetDistance = 0.15 * s;
 
-    // Arrow along a global axis, offset from the node in the value's direction
     const addAxisArrow = (axis: "x" | "y" | "z", value: number, n: number[]) => {
       const dir = new THREE.Vector3();
       dir[axis] = value > 0 ? 1 : -1;
@@ -66,7 +65,6 @@ export function getPointResults({
       );
     };
 
-    // One box holding every label, centered above and to the left of the node
     const addLabels = (labels: string[], n: number[]) => {
       if (!labels.length) return;
 
@@ -96,19 +94,16 @@ export function getPointResults({
         const [vx, vy, , , , rz] = r;
         const labels: string[] = [];
 
-        // X arrow
         if (Math.abs(vx) > 0.001) {
           addAxisArrow("x", vx, n);
           labels.push(`Rx: ${vx.toFixed(2)} KN`);
         }
 
-        // Y arrow
         if (Math.abs(vy) > 0.001) {
           addAxisArrow("y", vy, n);
           labels.unshift(`Ry: ${vy.toFixed(2)} KN`);
         }
 
-        // Rotation arc
         if (Math.abs(rz) > 0.0001) {
           const start = Math.PI / 4;
           const arc = Math.PI * 1.5;
@@ -132,7 +127,6 @@ export function getPointResults({
           line.renderOrder = 5;
           group.add(line);
 
-          // Cone arrowhead at arc end
           const endPt = pts[pts.length - 1];
           const prevPt = pts[pts.length - 2];
           const tangent = new THREE.Vector3()

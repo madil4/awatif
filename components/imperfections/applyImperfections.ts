@@ -107,11 +107,9 @@ function applyLocalBow(
 
   const [startPtId, endPtId] = line;
 
-  // Get endpoint node indices
   const startNodeIndices = new Set(pointToNodes.get(startPtId) ?? []);
   const endNodeIndices = new Set(pointToNodes.get(endPtId) ?? []);
 
-  // Collect all node indices for this line's elements
   const elementIndices = lineToElements.get(lineId);
   if (!elementIndices) return;
 
@@ -124,13 +122,11 @@ function applyLocalBow(
     }
   }
 
-  // Identify internal nodes (not at endpoints)
   const internalNodeIndices = allLineNodeIndices.filter(
     (ni) => !startNodeIndices.has(ni) && !endNodeIndices.has(ni),
   );
   if (internalNodeIndices.length === 0) return;
 
-  // Get chord endpoints
   const startNi = startNodeIndices.values().next().value;
   const endNi = endNodeIndices.values().next().value;
   if (startNi === undefined || endNi === undefined) return;
@@ -146,7 +142,6 @@ function applyLocalBow(
   if (!axes) return;
   const localDir = useLocalZ ? axes.localZ : axes.localY;
 
-  // Offset each internal node by e₀·sin(π·t) along local Y or Z
   for (const ni of internalNodeIndices) {
     const px = allNodes[ni][0] - p0[0];
     const py = allNodes[ni][1] - p0[1];

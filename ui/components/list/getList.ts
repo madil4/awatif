@@ -68,7 +68,6 @@ export function getList({
     return result;
   };
 
-  // A component's geometry kind is declared at the template level
   const getComponentKind = (
     type: ComponentsType,
     component: { templateId: string },
@@ -106,14 +105,12 @@ export function getList({
   const arraysEqual = (a: number[], b: number[]) =>
     a.length === b.length && a.every((v, i) => v === b[i]);
 
-  // Reset activeComponent when types or load case change
   van.derive(() => {
     types.val;
     activeLoadSelection?.val;
     activeComponent.val = null;
   });
 
-  // Clear selection when no active component
   van.derive(() => {
     if (activeComponent.val === null && !isSyncing) {
       geometry.selection.val = null;
@@ -131,7 +128,6 @@ export function getList({
     }
   });
 
-  // Sync activeComponent -> geometry.selection
   van.derive(() => {
     const active = activeComponent.val;
     if (active === null || types.val.length === 0) return;
@@ -147,7 +143,6 @@ export function getList({
     isSyncing = false;
   });
 
-  // Sync geometry.selection -> activeComponent's geometry
   van.derive(() => {
     const active = activeComponent.val;
     if (isSyncing || active === null || types.val.length === 0) return;
@@ -165,11 +160,8 @@ export function getList({
 
     const selectedSet = new Set(selectedGeometry);
 
-    // Update the active component's geometry and remove those indices from siblings.
-    // Only steal from siblings of the SAME geometry kind — point and line
-    // IDs are independent number spaces, so a line load and a point load can
-    // both legitimately reference index 3. For load components, also
-    // restrict to siblings in the same load case (different load cases may share a node).
+    // Take the selection from siblings of the same geometry kind only: point and
+    // line IDs are separate number spaces. Loads take only from the same load case.
     const updatedList = list.map((c, i) => {
       if (i === active.index) return { ...c, geometry: [...selectedGeometry] };
       const sameKind = getComponentKind(active.type, c) === activeKind;
@@ -186,7 +178,6 @@ export function getList({
     components.val = new Map(components.val).set(active.type, updatedList);
   });
 
-  // Sync geometry deletions -> remove deleted indices from components
   let prevPointKeys = new Set(geometry.points.val.keys());
   let prevLineKeys = new Set(geometry.lines.val.keys());
 
@@ -198,8 +189,7 @@ export function getList({
     return deleted;
   };
 
-  // Clean the deleted IDs from every component whose template's geometryKind
-  // matches - point and line IDs are independent number spaces
+  // Point and line IDs are separate number spaces, so clean by geometryKind
   const removeDeletedOfKind = (
     componentsMap: Map<
       ComponentsType,
@@ -245,7 +235,6 @@ export function getList({
     prevLineKeys = currentLineKeys;
   });
 
-  // Render
   van.derive(() => {
     render(template(), container);
   });
@@ -371,7 +360,6 @@ export function getList({
     `;
   }
 
-  // Actions
   function copyTemplate(
     baseName: string,
     templateId: string,

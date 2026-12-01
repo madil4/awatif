@@ -31,7 +31,6 @@ export function getLoads({
 }): THREE.Group {
   const group = new THREE.Group();
 
-  // Add reactive visibility
   if (display?.loads) {
     van.derive(() => {
       group.visible = display.loads.val;
@@ -39,9 +38,7 @@ export function getLoads({
     });
   }
 
-  // Use van.derive to reactively update when components or geometry changes
   van.derive(() => {
-    // Clear existing load visualizations
     while (group.children.length > 0) {
       group.remove(group.children[0]);
     }
@@ -63,7 +60,6 @@ export function getLoads({
     const lines = geometry.lines.val;
 
     loadComponents.forEach((component) => {
-      // Get the template for this component
       const loadTemplates = templates.get(ComponentsType.LOADS);
       if (!loadTemplates) return;
 
@@ -76,7 +72,6 @@ export function getLoads({
       } as any;
 
       if (template.geometryKind === "line") {
-        // Line-based template: use getLineObject3D
         component.geometry.forEach((lineId) => {
           const linePair = lines.get(lineId);
           if (!linePair) return;
@@ -108,7 +103,6 @@ export function getLoads({
           }).forEach((label) => group.add(label));
         });
       } else {
-        // Point-based template (default): use getObject3D
         component.geometry.forEach((pointId) => {
           const point = points.get(pointId);
           if (!point) return;

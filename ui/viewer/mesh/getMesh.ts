@@ -17,8 +17,7 @@ export function getMesh({
 }): THREE.Group {
   const group = new THREE.Group();
 
-  // Render nodes
-  const MESH_COLOR = new THREE.Color("#ababab"); // bright gray
+  const MESH_COLOR = new THREE.Color("#ababab");
   const points = new THREE.Points(
     new THREE.BufferGeometry(),
     new THREE.PointsMaterial({
@@ -45,7 +44,6 @@ export function getMesh({
     render();
   });
 
-  // Render elements
   const lines = new THREE.LineSegments(
     new THREE.BufferGeometry(),
     new THREE.LineBasicMaterial({
@@ -65,7 +63,6 @@ export function getMesh({
 
     const positions: number[] = [];
 
-    // For each element, create edges between consecutive nodes
     elementIndices.forEach((element) => {
       for (let i = 0; i < element.length; i++) {
         const startIndex = element[i];
@@ -88,7 +85,6 @@ export function getMesh({
     render();
   });
 
-  // Handle visibility changes
   van.derive(() => {
     if (!display?.mesh) return;
 

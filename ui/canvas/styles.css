@@ -109,7 +109,6 @@
     --shadow: none;
   }
 
-  /* When printing only the canvas, override layout and overflow controls */
   html.printing-canvas,
   body.printing-canvas {
     height: auto !important;
@@ -163,9 +162,6 @@
     display: block !important;
   }
 
-  /* Specific element coloring adjustments for better print visibility */
-
-  /* Force background colors to print */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -176,7 +172,7 @@
     opacity: 1 !important;
   }
 
-  /* Warning/amber — replace near-transparent bg with solid light yellow */
+  /* Near-transparent status backgrounds vanish on paper, so print solid tints */
   [style*="background: #f59e0b"],
   [style*="background:#f59e0b"] {
     background: #fff8e1 !important;
@@ -187,7 +183,6 @@
     color: #7a5800 !important;
   }
 
-  /* Pass/green — replace near-transparent bg with solid light green */
   [style*="background: #10b981"],
   [style*="background:#10b981"] {
     background: #ecfdf5 !important;
@@ -198,7 +193,6 @@
     color: #065f46 !important;
   }
 
-  /* Fail/red — replace near-transparent bg with solid light red */
   [style*="background: #ef4444"],
   [style*="background:#ef4444"] {
     background: #fef2f2 !important;

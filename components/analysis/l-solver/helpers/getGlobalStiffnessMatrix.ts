@@ -33,7 +33,6 @@ export function getGlobalStiffnessMatrix(
   return stiffnessMatrix;
 }
 
-// Helpers
 function assemble(
   stiffnessMatrix: number[][],
   kGlobal: number[][],
