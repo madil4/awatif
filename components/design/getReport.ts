@@ -2,10 +2,10 @@ import { html, render } from "lit-html";
 import { DesignTemplate, LineElementForces } from "./data-model";
 import { Components, ComponentsType, Mesh } from "../data-model";
 import {
-  LoadSelection,
-  LOAD_SELECTION_LABELS,
-  ULS_COMBINATIONS,
-} from "../loads/data-model";
+  ActiveLoadSelection,
+  getSelectionName,
+  getCombinationBreakdown,
+} from "../loads/activeSelection";
 
 const toggleStates = new Map<string, boolean>();
 
@@ -15,26 +15,25 @@ export function getReport({
   internalForces,
   designs,
   templates,
-  activeLoadCase,
+  activeSelection,
 }: {
   components: Components["val"];
   geometryMapping?: Mesh["geometryMapping"]["val"];
   internalForces?: Mesh["internalForces"]["val"];
   designs?: Map<number, any>;
   templates: Map<ComponentsType, Map<string, any>>;
-  activeLoadCase?: LoadSelection;
+  activeSelection?: ActiveLoadSelection;
 }): HTMLDivElement {
   const container = document.createElement("div");
   container.style.padding = "10px";
 
   const designComponents = components.get(ComponentsType.DESIGN) ?? [];
 
-  const loadCaseLabel = activeLoadCase
-    ? LOAD_SELECTION_LABELS[activeLoadCase]
-    : null;
-  const ulsFactors =
-    activeLoadCase && activeLoadCase in ULS_COMBINATIONS
-      ? ULS_COMBINATIONS[activeLoadCase as keyof typeof ULS_COMBINATIONS]
+  const selection = activeSelection ?? null;
+  const loadCaseLabel = getSelectionName(components, selection);
+  const breakdown =
+    selection?.kind === "combination"
+      ? getCombinationBreakdown(components, selection.id)
       : null;
   const hasMembers = designComponents.some((c) => c.geometry.length > 0);
 
@@ -50,10 +49,9 @@ export function getReport({
               <span style="font-weight: 500; color: var(--text-primary);"
                 >Load case:</span
               >
-              ${ulsFactors
+              ${breakdown
                 ? html`<span style="margin-left: 6px;"
-                    >${loadCaseLabel} — ${ulsFactors.dead}·G +
-                    ${ulsFactors.live}·Q + ${ulsFactors.wind}·W</span
+                    >${loadCaseLabel} — ${breakdown}</span
                   >`
                 : html`<span style="margin-left: 6px;">${loadCaseLabel}</span>`}
             </div>`

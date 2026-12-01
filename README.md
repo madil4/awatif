@@ -6,7 +6,8 @@ The open-source harness for agentic structural engineering: model, solve and rep
 | --- | --- |
 | `components/` | The engineering core: `analysis` (C++/WASM linear solver and a TypeScript reference), `design`, `mesh`, `loads`, `supports`, `releases`, `local-axes`, `imperfections`. |
 | `ui/` | The interface: 3D viewer, canvas, layout, display controls, analysis status, undo. |
-| `main.ts` | The app entry point. |
+| `templates/` | `createApp`, the one call that turns a model description into a running app, plus starter models (`blank`, `simpleBeam`, `portalFrame`, `flatSlab`, `demo`). |
+| `main.ts` | The app entry point: picks a model and calls `createApp`. |
 
 ```bash
 npm install

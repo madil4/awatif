@@ -1,13 +1,11 @@
 import { DesignTemplate } from "./data-model";
 import { Components, ComponentsType, ElementProps } from "../data-model";
-import type { ActiveAnalysis } from "./data-model";
 import { genericMember } from "./generic-member/genericMember";
 
 export function getElementsProps({
   components,
   geometryMapping,
   templates,
-  activeAnalysis,
 }: {
   components: Components["val"];
   geometryMapping: {
@@ -15,7 +13,6 @@ export function getElementsProps({
     lineToElements: Map<number, number[]>;
   };
   templates: Map<ComponentsType, Map<string, any>>;
-  activeAnalysis?: ActiveAnalysis;
 }): Map<number, ElementProps> {
   const elementsProps = new Map<number, ElementProps>();
 
@@ -33,7 +30,6 @@ export function getElementsProps({
 
       const props = template.getElementsProps({
         params: ({ ...template.defaultParams, ...component.params }) as any,
-        activeAnalysis: activeAnalysis ?? "linear",
       });
 
       elementIndices.forEach((elementIdx) => {
@@ -44,7 +40,6 @@ export function getElementsProps({
 
   const DEFAULT_PROPS = genericMember.getElementsProps({
     params: genericMember.defaultParams,
-    activeAnalysis: activeAnalysis ?? "linear",
   });
 
   geometryMapping.lineToElements.forEach((elementIndices) => {

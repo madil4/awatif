@@ -21,13 +21,7 @@ export type DesignTemplate<
     activeAnalysis: ActiveAnalysis;
   }) => TemplateResult;
 
-  getElementsProps: ({
-    params,
-    activeAnalysis,
-  }: {
-    params: Params;
-    activeAnalysis: ActiveAnalysis;
-  }) => ElementProps;
+  getElementsProps: ({ params }: { params: Params }) => ElementProps;
 
   getReport?: ({
     params,
