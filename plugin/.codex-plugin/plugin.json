@@ -3,6 +3,7 @@
   "version": "0.5.0",
   "description": "Codex plugin for working with Awatif structural analysis",
   "author": { "name": "Kaison Cheung" },
+  "license": "SEE LICENSE IN LICENSE",
   "keywords": ["awatif", "structural-analysis", "fem"],
   "skills": "./skills/"
 }
