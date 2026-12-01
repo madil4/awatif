@@ -1,0 +1,10 @@
+{
+  "name": "@awatif/ui",
+  "description": "Types the Awatif engine shares with its UI, vendored into the plugin",
+  "version": "4.0.0",
+  "author": "Mohamed Adil",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "module": "index.ts",
+  "types": "index.ts"
+}

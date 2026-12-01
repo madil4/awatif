@@ -1,0 +1,19 @@
+{
+  "name": "@awatif/components",
+  "description": "Awatif Components",
+  "version": "4.0.0",
+  "author": "Mohamed Adil",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "module": "index.ts",
+  "types": "index.ts",
+  "dependencies": {
+    "vanjs-core": "^1.6.0",
+    "lit-html": "^3.3.2",
+    "mathjs": "^15.2.0",
+    "three": "^0.183.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
