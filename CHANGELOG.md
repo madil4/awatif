@@ -2,11 +2,10 @@
 
 ## 4.0.0 - 2026-12-01
 
-- Changed the license from MIT to the Awatif License 4.0. Awatif stays free for individuals, students, non-profits, schools and firms of up to 3 employees; firms of 4 or more need a Design license per engineer (see [awatif.co/pricing](https://awatif.co/pricing)). Awatif 3.1.0 and earlier remain under the MIT License.
-- Added the agent harness: `createApp` with starter model templates, custom component plugins, and an agent plugin with skills for modeling and the UI.
-- Added load cases and load combinations as components.
-- Added a workplane, model centering, an infinite ground grid and named grid lines.
-- Added displacement results, local axes orientation, and analysis error messages in the status bar.
+- Changed the license from MIT to the Awatif License 4.0; 3.1.0 and earlier remain MIT.
+- Added the agent harness: model templates, custom component plugins, and an agent plugin.
+- Added load cases and load combinations.
+- Added a workplane, model centering, and grid lines.
 
 ## 3.1.0 - 2026-05-25
 

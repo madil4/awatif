@@ -1,6 +1,6 @@
 # Awatif
 
-The open-source harness for agentic structural engineering: model, solve and report 3D frames in the browser. Try it at [awatif.co/app](https://awatif.co/app/).
+The source-available harness for agentic structural engineering: model, solve and report 3D frames.
 
 | Path | What it is |
 | --- | --- |
