@@ -4,7 +4,6 @@ import { templates } from "../templates";
 import { getLocalAxes, getLocalAxesByLine } from "./getLocalAxes";
 import { applyLocalAxesToForces, applyLocalAxesToProps } from "./applyLocalAxes";
 
-// ── Helpers ──────────────────────────────────────────────────────────
 function getComponents(
   entries: { geometry: number[]; angle?: 0 | 90 }[],
 ): Map<ComponentsType, any[]> {
@@ -41,7 +40,6 @@ const forces = (): NonNullable<
   Mz: [11, 12],
 });
 
-// ── getLocalAxesByLine ───────────────────────────────────────────────
 describe("getLocalAxesByLine", () => {
   test("records only rotated lines", () => {
     const result = getLocalAxesByLine({
@@ -77,7 +75,6 @@ describe("getLocalAxesByLine", () => {
   });
 });
 
-// ── getLocalAxes ─────────────────────────────────────────────────────
 describe("getLocalAxes", () => {
   test("expands line IDs to element indices", () => {
     const result = getLocalAxes({
@@ -107,7 +104,6 @@ describe("getLocalAxes", () => {
   });
 });
 
-// ── applyLocalAxesToProps ────────────────────────────────────────────
 describe("applyLocalAxesToProps", () => {
   test("swaps Iz/Iy only for rotated elements", () => {
     const elementsProps = new Map([
@@ -162,7 +158,6 @@ describe("applyLocalAxesToProps", () => {
   });
 });
 
-// ── applyLocalAxesToForces ───────────────────────────────────────────
 describe("applyLocalAxesToForces", () => {
   test("re-expresses forces in the section frame (y' = z, z' = -y)", () => {
     const internalForces = new Map([[0, forces()]]);

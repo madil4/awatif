@@ -1,12 +1,7 @@
 import * as THREE from "three";
 
-// Texture cache for repeated text values
 const textureCache = new Map<string, THREE.CanvasTexture>();
 
-/**
- * Create a text sprite for rendering text labels in the 3D scene.
- * Uses canvas-based rendering with caching for efficiency.
- */
 export function getText(
   text: string,
   position: [number, number, number],
@@ -24,7 +19,6 @@ export function getText(
   const lineHeight = fontSize * 1.2;
   const lines = text.split("\n");
 
-  // Create cache key from text, color and options
   const cacheKey = `${text}|${color}|${backgroundColor}|${borderRadius}|${padding}`;
 
   let texture = textureCache.get(cacheKey);
@@ -35,17 +29,14 @@ export function getText(
 
     context.font = `bold ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
 
-    // Measure the widest line to size canvas appropriately
     const textWidth = Math.max(
       ...lines.map((line) => context.measureText(line).width),
     );
     const textHeight = fontSize + (lines.length - 1) * lineHeight;
 
-    // Set canvas size based on text and padding
     canvas.width = textWidth + padding * 2;
     canvas.height = textHeight + padding * 2;
 
-    // Clear canvas
     context.clearRect(0, 0, canvas.width, canvas.height);
 
     if (backgroundColor) {
@@ -75,13 +66,11 @@ export function getText(
       context.stroke();
     }
 
-    // Configure text rendering
     context.font = `bold ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
     context.fillStyle = color;
     context.textAlign = "center";
     context.textBaseline = "middle";
 
-    // Draw text, one line per row
     lines.forEach((line, index) => {
       context.fillText(
         line,
@@ -90,7 +79,6 @@ export function getText(
       );
     });
 
-    // Create and cache texture
     texture = new THREE.CanvasTexture(canvas);
     texture.needsUpdate = true;
     texture.minFilter = THREE.LinearFilter;
@@ -98,14 +86,12 @@ export function getText(
     textureCache.set(cacheKey, texture);
   }
 
-  // Create sprite material
   const material = new THREE.SpriteMaterial({
     map: texture,
     transparent: true,
     depthTest: false,
   });
 
-  // Create sprite
   const sprite = new THREE.Sprite(material);
   sprite.position.set(position[0], position[1], position[2]);
 
@@ -123,9 +109,6 @@ export function getText(
   return sprite;
 }
 
-/**
- * Clear the texture cache. Call this when cleaning up the scene.
- */
 export function clearTextCache(): void {
   textureCache.forEach((texture) => texture.dispose());
   textureCache.clear();

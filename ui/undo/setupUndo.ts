@@ -87,7 +87,6 @@ export function setupUndo({
   });
 }
 
-// Helpers
 function getCommittedPoints(
   points: Map<number, [number, number, number]>,
   lines: Map<number, [number, number]>,

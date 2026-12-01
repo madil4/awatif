@@ -48,9 +48,8 @@ export type DesignTemplate<
   getSection?: (params: Params) => [number, number][];
 };
 
-// Forces for a line (all elements that belong to this geometry line)
 export type LineElementForces = {
-  elementIndices: number[]; // Element indices that belong to this line
+  elementIndices: number[];
   elementForces: NonNullable<Mesh["internalForces"]["val"]> extends Map<
     number,
     infer V

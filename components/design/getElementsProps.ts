@@ -32,7 +32,6 @@ export function getElementsProps({
         params: ({ ...template.defaultParams, ...component.params }) as any,
       });
 
-      // Apply properties to all elements that map to this geometry line
       elementIndices.forEach((elementIdx) => {
         elementsProps.set(elementIdx, props);
       });

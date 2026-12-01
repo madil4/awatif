@@ -13,7 +13,6 @@ export function getReactions(
 
   const nodeCount = nodes.length;
 
-  // Accumulate element forces at each node in global coordinates
   const globalForces = Array.from(
     { length: nodeCount },
     (): [number, number, number, number, number, number] => [0, 0, 0, 0, 0, 0],
@@ -47,10 +46,8 @@ export function getReactions(
       forces.Mz[1],
     ];
 
-    // Transform to global: f_global = T^T * f_local
     const fGlobal = multiply(TT, fLocal) as number[];
 
-    // Accumulate: first 6 DOFs → start node, last 6 → end node
     const startNode = element[0];
     const endNode = element[1];
     for (let d = 0; d < 6; d++) {
@@ -75,7 +72,6 @@ export function getReactions(
   });
 }
 
-// Helpers
 function reactionDof(
   isRestrained: boolean | undefined,
   elementForce: number,

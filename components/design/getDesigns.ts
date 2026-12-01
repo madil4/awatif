@@ -19,19 +19,15 @@ export const getDesigns = ({
   templates: Map<ComponentsType, Map<string, any>>;
   activeAnalysis?: ActiveAnalysis;
 }): Map<number, Record<string, any>> => {
-  // Get design components
   const designComponents = components.get(ComponentsType.DESIGN) || [];
 
-  // Get internal forces
   const internalForces = mesh.internalForces;
   if (!internalForces) {
     return new Map();
   }
 
-  // Get geometry mapping
   const { lineToElements } = mesh.geometryMapping;
 
-  // Build line → imperfection params lookup from imperfection components
   const imperfectionComponents =
     components.get(ComponentsType.IMPERFECTIONS) ?? [];
   const lineToImperfections = new Map<number, ImperfectionsParams>();
@@ -48,29 +44,23 @@ export const getDesigns = ({
     }
   }
 
-  // Create new design results map
   const designResults = new Map<number, Record<string, any>>();
 
-  // Process each design component
   for (const component of designComponents) {
     const template = templates
       .get(ComponentsType.DESIGN)
       ?.get(component.templateId) as DesignTemplate<any, any>;
 
-    // Skip if template doesn't have getDesign function
     if (!template?.getDesign) {
       continue;
     }
 
-    // Process each line in the component's geometry
     for (const lineId of component.geometry) {
-      // Get elements for this line
       const elementIndices = lineToElements.get(lineId);
       if (!elementIndices || elementIndices.length === 0) {
         continue;
       }
 
-      // Get forces for each element
       const elementForces = elementIndices
         .map((elemIdx) => internalForces.get(elemIdx))
         .filter((forces): forces is typeof forces & {} => forces !== undefined);
@@ -79,13 +69,11 @@ export const getDesigns = ({
         continue;
       }
 
-      // Create LineElementForces object
       const lineElementForces: LineElementForces = {
         elementIndices,
         elementForces,
       };
 
-      // Calculate length
       let length = 0;
       const nodes = mesh.nodes;
       const elements = mesh.elements;
@@ -102,7 +90,6 @@ export const getDesigns = ({
         length += Math.sqrt(dx * dx + dy * dy + dz * dz);
       }
 
-      // Compute design result
       const designResult = template.getDesign({
         params: { ...template.defaultParams, ...component.params },
         lineElementForces,
@@ -111,7 +98,7 @@ export const getDesigns = ({
         imperfections: lineToImperfections.get(lineId),
       });
 
-      // Store result (if multiple components affect same line, keep worst utilization)
+      // Several components on one line: keep the worst utilization
       const existingResult = designResults.get(lineId);
       if (
         !existingResult ||
