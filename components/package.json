@@ -1,9 +1,9 @@
 {
   "name": "@awatif/components",
   "description": "Awatif Components",
-  "version": "3.4.0",
+  "version": "4.0.0",
   "author": "Mohamed Adil",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "module": "index.ts",
   "types": "index.ts",

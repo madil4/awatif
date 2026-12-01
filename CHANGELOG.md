@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.0 - 2026-12-01
+
+- Changed the license from MIT to the Awatif License 4.0; 3.1.0 and earlier remain MIT.
+- Added the agent harness: model templates, custom component plugins, and an agent plugin.
+- Added load cases and load combinations.
+- Added a workplane, model centering, and grid lines.
+
 ## 3.1.0 - 2026-05-25
 
 - Added a C++/WASM-backed linear solver with TypeScript wrapper tests.
