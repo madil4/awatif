@@ -4,6 +4,31 @@ The open-source harness for agentic structural engineering: a Claude Code (and C
 
 Want an agent for your own workflow? The four-week course [Become an Agentic Structural Engineer](https://awatif.co/) shows you how to build one from a repetitive task in your own projects.
 
+## How it works
+
+The agent builds the model. Awatif verifies it deterministically. The engineer reviews and signs.
+
+```
+Agent builds the model
+  → Model checks: consistency, equilibrium, input tracing   deterministic: the gate (pass/fail)
+  → Reviewer agent: reads the drawings and brief on its own,
+    and code compares its reading with the model             advisory: flags only, never clears
+  → Code checks (Eurocode 3 first)                           deterministic
+  → Review package
+  → Engineer reviews and signs
+```
+
+| Stage | What it does | Status |
+| --- | --- | --- |
+| Agent builds the model | `awatif-model` writes `model.ts`, runs the linear analysis and opens the live app. | Available |
+| Model checks | Fail on missing design entries, broken references, unsupported parts and mechanisms. Check that reactions balance the applied loads (ΣF = 0, ΣM = 0) for every load case and combination, with the applied loads computed from `model.ts`, not read back from the solver. Require a source, or a stated assumption, for every load, support, section and combination. Warn on implausible deflections, section properties and load levels. | Planned. Today `analyze.mjs` prints the reaction sums and the agent compares them. |
+| Reviewer agent | A second agent, on a different model family, reads the drawings and brief without seeing the model. Code compares the two readings, and every mismatch goes to the engineer. | Planned |
+| Code checks | Member checks clause by clause, validated against published worked examples. Starts with Eurocode 3 steel members. | Planned. `generic-member` does no checks today. |
+| Review package | Every input with its source, the assumptions, each check with its clause, values and result, and what was not checked. | Planned |
+| Engineer signs | The engineer stays responsible. Awatif supplies the evidence. | |
+
+No AI step can pass a check or approve anything. The [IStructE guidance on large language models](https://www.istructe.org/resources/technology-digital/calculation-models-artificial-intelligence-large-l/) is that LLMs can't yet be relied on as independent checkers.
+
 ## Install
 
 The marketplace is `.claude-plugin/marketplace.json` at the root of this repo:
