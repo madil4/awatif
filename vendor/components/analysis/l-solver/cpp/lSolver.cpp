@@ -1,3 +1,8 @@
+// Eigen puts temporaries up to 128 KB on the stack, and SparseLU's supernode
+// blocks grow with the model: a compact 125-node frame already overflows the
+// wasm stack and aborts (madil4/awatif#619). 0 sends every temporary to the heap.
+#define EIGEN_STACK_ALLOCATION_LIMIT 0
+
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 #include <Eigen/SparseLU>
