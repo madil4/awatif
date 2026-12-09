@@ -25,6 +25,7 @@ import {
 } from "./common";
 import { addGrid } from "./grid/getGrid";
 import { addGeometry } from "./geometry/getGeometry";
+import { addExtrude } from "./extrude/getExtrude";
 import { addMesh } from "./mesh/getMesh";
 import { addSupports } from "./supports/getSupports";
 import { addReleases } from "./releases/getReleases";
@@ -106,7 +107,7 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     view: null,
     lineStart: null,
     dragPoint: null,
-    display: { loads: true, loadLabels: true, supports: true, gridLines: true, mesh: true },
+    display: { loads: true, loadLabels: true, supports: true, gridLines: true, mesh: true, extrude: true },
     workPlane: options.workPlane || "XZ",
     workPlaneOffset: options.workPlaneOffset || 0,
     snap: options.snap === undefined ? 0.1 : options.snap,
@@ -215,6 +216,7 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
 
     addGrid(ctx);
     addGeometry(ctx);
+    addExtrude(ctx);
     addMesh(ctx);
     addSupports(ctx);
     addReleases(ctx);

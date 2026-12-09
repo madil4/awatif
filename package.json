@@ -7,7 +7,9 @@
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "analyze": "node analyze.ts",
+    "design": "node design.ts",
     "serve": "node serve.ts",
+    "test": "node --test components/design/steel-member/getDesign.test.ts",
     "eval": "claude plugin eval . --scaffold --keep-temp --ablation none --model opus --judge-model sonnet --allow-tools Write Bash --no-publish",
     "eval:collect": "node evals/collect-eval.mjs",
     "eval:inspect": "node evals/inspect-eval.mjs"

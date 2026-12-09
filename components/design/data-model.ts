@@ -26,6 +26,9 @@ export type DesignTemplate<
     activeAnalysis: ActiveAnalysis;
     imperfections?: ImperfectionsParams;
   }) => Design;
+
+  // Optional 2D cross-section polygon in meters: [y, z] pairs (flange along y, web along z)
+  getSection?: (params: Params) => [number, number][];
 };
 
 export type LineElementForces = {

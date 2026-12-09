@@ -127,7 +127,7 @@ export function getDisplay(state: AppState): HTMLElement {
     const open = state.layout.val.panels.display !== false;
     const scale = state.getViewerInstance()?.deformationScale() ?? 0;
 
-    const toggle = (key: "deformed" | "reactions" | "loads" | "loadLabels" | "diagramLabels", label: string) =>
+    const toggle = (key: "extrude" | "deformed" | "reactions" | "loads" | "loadLabels" | "diagramLabels", label: string) =>
       checkbox({
         checked: d[key],
         label,
@@ -141,6 +141,7 @@ export function getDisplay(state: AppState): HTMLElement {
         open,
         onToggle: (v) => state.setPanel("display", v),
         body: html`<div style="display:flex;flex-direction:column;gap:var(--space-2)">
+          ${toggle("extrude", "Extrude sections")}
           ${toggle("deformed", "Deformed shape")}
           ${toggle("reactions", "Reactions")}
           ${toggle("loads", "Loads")}

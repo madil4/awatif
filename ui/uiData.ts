@@ -67,6 +67,7 @@ const LABELS: Record<string, string> = {
   bowRatioDenominator: "Bow ratio denominator",
   globalInclination: "Global inclination",
   localBow: "Local bow",
+  lengthFactor: "Buckling length factor (l₀/l)",
 };
 
 const range = (prefix: string, nums: number[]) => nums.map((n) => `${prefix} ${n}`);

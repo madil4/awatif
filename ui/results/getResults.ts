@@ -117,6 +117,7 @@ export function getResults(state: AppState): HTMLElement {
           { key: "label", label: "Line" },
           { key: "member", label: "Member" },
           { key: "template", label: "Template" },
+          { key: "check", label: "Governing check" },
           { key: "u", label: "Utilization", numeric: true, render: (v) => (v === null ? "–" : num(v)) },
           { key: "status", label: "Status", render: (_, r) => statusBadge(r.st.status, r.st.word) },
         ],
@@ -128,6 +129,7 @@ export function getResults(state: AppState): HTMLElement {
             label: `Line ${line}`,
             member: e?.name ?? "",
             template: e ? state.templateLabel(e.templateId) : "",
+            check: design?.governingCheck ?? "",
             u: st.u,
             st,
           };

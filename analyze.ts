@@ -273,7 +273,7 @@ export function analyze(
 
 // ---------- CLI runner when invoked directly: `node analyze.ts <model.ts> [--export <name>]` ----------
 
-function pickConfig(mod: Record<string, any>, name: string | undefined, modelPath: string): AppConfig {
+export function pickConfig(mod: Record<string, any>, name: string | undefined, modelPath: string): AppConfig {
   if (name) {
     if (!(name in mod)) throw new Error(`"${name}" is not exported by ${modelPath}`);
     return mod[name];

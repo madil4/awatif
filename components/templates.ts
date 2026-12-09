@@ -8,6 +8,7 @@ import { pointSupport } from "./supports/point-support/pointSupport.ts";
 import { releases } from "./releases/releases/releases.ts";
 import { localAxes } from "./local-axes/local-axes/localAxes.ts";
 import { genericMember } from "./design/generic-member/genericMember.ts";
+import { steelMember } from "./design/steel-member/steelMember.ts";
 import { gridSystem } from "./grid-lines/grid-system/gridSystem.ts";
 import { ComponentsType } from "../data-model.ts";
 
@@ -32,7 +33,10 @@ export const templates = new Map<ComponentsType, Map<string, any>>([
   [ComponentsType.LOCAL_AXES, new Map([["local-axes", localAxes]])],
   [
     ComponentsType.DESIGN,
-    new Map<string, any>([["generic-member", genericMember]]),
+    new Map<string, any>([
+      ["generic-member", genericMember],
+      ["steel-member", steelMember],
+    ]),
   ],
   [
     ComponentsType.IMPERFECTIONS,

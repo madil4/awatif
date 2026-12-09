@@ -134,6 +134,7 @@ function loadLayout(): LayoutState {
 export type ModeState = { mode: "view" | "edit" | "assign"; entry: string | null };
 export type ViewPlane = { plane: "XY" | "XZ" | "YZ"; offset: number } | null;
 export type DisplayState = {
+  extrude: boolean;
   deformed: boolean;
   reactions: boolean;
   loads: boolean;
@@ -201,6 +202,7 @@ export function createAppState(config: any, modelName: string) {
   const activeLoad: State<string | null> = van.state(initialResults.activeLoad);
   const tab: State<string> = van.state("reactions");
   const display: State<DisplayState> = van.state({
+    extrude: config.display?.extrude ?? true,
     deformed: true,
     reactions: true,
     loads: true,

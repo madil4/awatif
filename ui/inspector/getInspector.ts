@@ -168,6 +168,8 @@ export function getInspector(state: AppState): HTMLElement {
     const rows: PropertyRow[] = [];
     if (entry) rows.push({ label: "Member", value: entry.name });
     if (line != null) rows.push({ label: "Governing line", value: `Line ${line}` });
+    if (design?.sectionClass) rows.push({ label: "Section class", value: `Class ${design.sectionClass}` });
+    if (design?.governingCheck) rows.push({ label: "Governing check", value: design.governingCheck });
     rows.push({ label: "Utilization", value: st.u === null ? "–" : num(st.u), numeric: true });
     rows.push({ label: "Status", value: statusBadge(st.status as any, st.word) });
     return rows;

@@ -97,7 +97,7 @@ van.derive(() => {
 
 van.derive(() => {
   const d = state.display.val;
-  viewer.setDisplay({ loads: d.loads, loadLabels: d.loadLabels });
+  viewer.setDisplay({ extrude: d.extrude, loads: d.loads, loadLabels: d.loadLabels });
 });
 
 van.derive(() => {

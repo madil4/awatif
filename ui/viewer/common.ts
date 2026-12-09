@@ -52,7 +52,7 @@ export type ViewerState = {
   view: { plane: PlaneName; offset: number } | null;
   lineStart: number | null;
   dragPoint: { id: number; pos: THREE.Vector3 } | null;
-  display: { loads: boolean; loadLabels: boolean; supports: boolean; gridLines: boolean; mesh: boolean };
+  display: { loads: boolean; loadLabels: boolean; supports: boolean; gridLines: boolean; mesh: boolean; extrude: boolean };
   workPlane: PlaneName;
   workPlaneOffset: number;
   snap: number;
