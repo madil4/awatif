@@ -1,8 +1,0 @@
-{
-  "name": "awatif",
-  "description": "The model description the Awatif engine reads, vendored into the plugin",
-  "version": "4.0.0",
-  "author": "Mohamed Adil",
-  "license": "SEE LICENSE IN ../../LICENSE",
-  "type": "module"
-}

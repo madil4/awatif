@@ -1,0 +1,801 @@
+// Reactive application state (vanjs-core) and actions shared by all UI modules.
+import van, { type State } from "vanjs-core";
+import { ComponentsType, templates } from "../components";
+import { analyze } from "../analyze";
+import { design } from "../design";
+import type { AnalysisResult } from "../data-model";
+import {
+  COMPONENT_FIELDS,
+  allNames,
+  applyEdit,
+  assignGeometry,
+  assignLoad,
+  assignToEntry,
+  assignToField,
+  duplicateEntry,
+  normalize,
+  parseIdList,
+  removeLoads,
+  renameLoadCase,
+  summarize,
+  unassignFromField,
+  uniqueName,
+} from "./model";
+import { ENUMS, TEMPLATE_NAMES, humanize, parseId } from "./uiData";
+
+export const FIELD_TYPE: Record<string, ComponentsType> = {
+  gridLines: ComponentsType.GRID_LINES,
+  loads: ComponentsType.LOADS,
+  supports: ComponentsType.SUPPORTS,
+  releases: ComponentsType.RELEASES,
+  localAxes: ComponentsType.LOCAL_AXES,
+  imperfections: ComponentsType.IMPERFECTIONS,
+  mesh: ComponentsType.MESH,
+  design: ComponentsType.DESIGN,
+};
+
+export const KIND_LABEL: Record<string, string> = { point: "Points", line: "Lines", polygon: "Polygons" };
+export const KINDS = ["point", "line", "polygon"] as const;
+export type GeoKind = (typeof KINDS)[number];
+export type MultiSelection = { point: number[]; line: number[]; polygon: number[] };
+export const EMPTY_SELECTION: MultiSelection = { point: [], line: [], polygon: [] };
+export const PLANE_NORMAL: Record<"XY" | "XZ" | "YZ", "x" | "y" | "z"> = { XY: "z", XZ: "y", YZ: "x" };
+export const AXIS: Record<"x" | "y" | "z", number> = { x: 0, y: 1, z: 2 };
+export const POINT_LOAD_KEYS = ["Fx", "Fy", "Fz", "Mx", "My", "Mz"] as const;
+export const SUPPORT_TYPES = ENUMS["point-support.type"];
+export const RELEASE_TYPES = ENUMS["releases.type"];
+export const UDL_DIRECTIONS = ENUMS["distributed-load.direction"];
+
+export const LINE_RESULTS = [
+  { value: "N", label: "Axial", unit: "kN", note: "Compression is positive" },
+  { value: "Vy", label: "Shear Y", unit: "kN", note: "Signed with Bending Z" },
+  { value: "Vz", label: "Shear Z", unit: "kN", note: "Signed with Bending Y" },
+  { value: "Mx", label: "Torsion", unit: "kN·m" },
+  { value: "My", label: "Bending Y", unit: "kN·m", note: "Sagging is negative; drawn on the tension side" },
+  { value: "Mz", label: "Bending Z", unit: "kN·m", note: "Sagging is negative; drawn on the tension side" },
+] as const;
+
+export const num = (v: number | null | undefined, d = 2) =>
+  v == null || Number.isNaN(v) ? "" : (Math.abs(v) < 1e-9 ? 0 : v).toFixed(d).replace("-", "−");
+
+export const asNumber = (v: unknown): number | null =>
+  typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))
+    ? Number(v)
+    : typeof v === "number"
+      ? v
+      : null;
+
+export function nextGridId(id: string | undefined, taken: string[]): string {
+  let next = String(id ?? "A");
+  const step = (s: string) => {
+    const m = /^(.*?)(\d+)$/.exec(s);
+    if (m) return m[1] + (Number(m[2]) + 1);
+    if (/^[A-Y]$/i.test(s)) return String.fromCharCode(s.charCodeAt(0) + 1);
+    return s + "'";
+  };
+  do next = step(next);
+  while (taken.includes(next));
+  return next;
+}
+
+export function hoverText(id: string | null, summary: any): string | null {
+  const p = summary && parseId(id);
+  if (!p) return null;
+  const rows = (pairs: [string, number, string][]) =>
+    pairs.filter(([, v]) => Math.abs(v) >= 0.005).map(([k, v, unit]) => `${k}  ${num(v)} ${unit}`);
+  if (p.kind === "line") {
+    const r = summary.lines.find((x: any) => x.line === p.id);
+    const out = r && rows(LINE_RESULTS.map((l) => [l.label, r[l.value], l.unit]));
+    return out?.length ? [`Line ${p.id}`, ...out].join("\n") : null;
+  }
+  if (p.kind === "point") {
+    const d = summary.displacements.find((x: any) => x.point === p.id);
+    const r = summary.reactions.find((x: any) => x.point === p.id);
+    const reaction = r
+      ? rows(["Fx", "Fy", "Fz", "Mx", "My", "Mz"].map((k) => [k, r[k], k.startsWith("F") ? "kN" : "kN·m"]))
+      : [];
+    const out = [`Point ${p.id}`];
+    if (d) out.push(...["ux", "uy", "uz"].map((k) => `${k}  ${num(d[k], 5)} m`));
+    if (reaction.length) out.push("Reaction", ...reaction);
+    return out.length > 1 ? out.join("\n") : null;
+  }
+  return null;
+}
+
+export type LayoutState = {
+  collapsed: { left: boolean; right: boolean; bottom: boolean };
+  sizes: { left?: number; right?: number; bottom?: number };
+  panels: { view: boolean; display: boolean; assign: boolean; inspector: boolean };
+  groups: Record<string, boolean>;
+};
+
+const LAYOUT_KEY = "awatif.layout";
+const DEFAULT_LAYOUT: LayoutState = {
+  collapsed: { left: false, right: false, bottom: false },
+  sizes: {},
+  panels: { view: true, display: true, assign: true, inspector: true },
+  groups: {},
+};
+
+function loadLayout(): LayoutState {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}");
+    return {
+      collapsed: { ...DEFAULT_LAYOUT.collapsed, ...saved.collapsed },
+      sizes: { ...saved.sizes },
+      panels: { ...DEFAULT_LAYOUT.panels, ...saved.panels },
+      groups: { ...saved.groups },
+    };
+  } catch {
+    return DEFAULT_LAYOUT;
+  }
+}
+
+export type ModeState = { mode: "view" | "edit" | "assign"; entry: string | null };
+export type ViewPlane = { plane: "XY" | "XZ" | "YZ"; offset: number } | null;
+export type DisplayState = {
+  deformed: boolean;
+  reactions: boolean;
+  loads: boolean;
+  loadLabels: boolean;
+  scale: number;
+  diagram: string;
+  diagramScale: number;
+  diagramLabels: boolean;
+};
+
+export type AppState = ReturnType<typeof createAppState>;
+
+export function createAppState(config: any, modelName: string) {
+  const initialModel = normalize(config);
+  const extra = config.extraComponents ? { extraComponents: config.extraComponents } : {};
+  const workPlane = config.display?.workPlane ?? "XZ";
+  const workPlaneOffset = config.display?.workPlaneOffset ?? 0;
+
+  const templatesOf = (field: string) => templates.get(FIELD_TYPE[field]) ?? new Map();
+  const templateById = new Map<string, any>();
+  COMPONENT_FIELDS.forEach((f) => templatesOf(f).forEach((t: any, id: string) => templateById.set(id, t)));
+  const templateLabel = (id: string) => TEMPLATE_NAMES[id] ?? templateById.get(id)?.name ?? id;
+
+  function kindOf(entry: { templateId: string }): GeoKind | null {
+    if (entry.templateId === "grid-system") return null;
+    return (templateById.get(entry.templateId)?.geometryKind ?? "line") as GeoKind;
+  }
+
+  function primitiveDefaults(templateId: string): Record<string, any> {
+    const out: Record<string, any> = {};
+    Object.entries(templateById.get(templateId)?.defaultParams ?? {}).forEach(([k, v]) => {
+      if (["number", "string", "boolean"].includes(typeof v)) out[k] = v;
+    });
+    return out;
+  }
+
+  const paramsOf = (e: any) => ({ ...primitiveDefaults(e.templateId), ...e.params });
+
+  function withDefaults(m: any) {
+    const out = { ...m };
+    COMPONENT_FIELDS.forEach((f) => {
+      out[f] = m[f].map((e: any) => (e.templateId === "grid-system" ? e : { ...e, params: paramsOf(e) }));
+    });
+    return out;
+  }
+
+  function solveOnce(m: any, wantLoad?: string | null): AnalysisResult {
+    const full = { ...config, ...m, ...extra };
+    const res = analyze(full, wantLoad);
+    const designs = res.status.success ? design(res, full) : new Map();
+    return { ...res, designs };
+  }
+
+  const initialResults = solveOnce(initialModel);
+
+  // Reactive states
+  const model: State<any> = van.state(initialModel);
+  const results: State<AnalysisResult> = van.state(initialResults);
+  const engineError: State<string | null> = van.state(null);
+  const selId: State<string | null> = van.state(null);
+  const selection: State<MultiSelection> = van.state(EMPTY_SELECTION);
+  const filter: State<Record<GeoKind, boolean>> = van.state({ point: true, line: true, polygon: true });
+  const hoverId: State<string | null> = van.state(null);
+  const mode: State<ModeState> = van.state({ mode: "view", entry: null });
+  const activeLoad: State<string | null> = van.state(initialResults.activeLoad);
+  const tab: State<string> = van.state("reactions");
+  const display: State<DisplayState> = van.state({
+    deformed: true,
+    reactions: true,
+    loads: true,
+    loadLabels: true,
+    scale: 1,
+    diagram: "",
+    diagramScale: 1,
+    diagramLabels: true,
+  });
+  const view: State<ViewPlane> = van.state(null);
+  const diagram: State<{ key: string; min: number; max: number; scale?: number } | null> = van.state(null);
+  const layout: State<LayoutState> = van.state(loadLayout());
+  const version: State<number> = van.state(0);
+  const inspectorRev: State<number> = van.state(0);
+  const historyLen: State<number> = van.state(0);
+
+  // Assign panel form states
+  const loadForm: State<Record<string, string>> = van.state({
+    type: "point-load",
+    loadCase: "",
+    Fx: "0",
+    Fy: "0",
+    Fz: "-10",
+    Mx: "0",
+    My: "0",
+    Mz: "0",
+    w: "-10",
+    direction: "global-z",
+  });
+  const supportType: State<string> = van.state("fixed");
+  const releaseType: State<string> = van.state("both-ends");
+  const section: State<string> = van.state("");
+  const other: State<{ field: string; templateId: string; params: Record<string, any> }> = van.state({
+    field: "mesh",
+    templateId: "",
+    params: {},
+  });
+
+  const summary = van.derive(() => summarize(results.val, model.val));
+
+  // History & undo coalescing
+  const history: any[] = [];
+  let coalesce: { key: string; t: number } | null = null;
+  let viewerRef: any = null;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function save(m: any) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      fetch("/__awatif/live", { method: "POST", body: JSON.stringify(m) }).catch(() => {});
+    }, 500);
+  }
+
+  function setViewer(v: any) {
+    viewerRef = v;
+  }
+
+  function getViewerInstance() {
+    return viewerRef;
+  }
+
+  function commit(next: any, key?: string) {
+    const now = Date.now();
+    const merge = !!(key && coalesce && coalesce.key === key && now - coalesce.t < 1500);
+    if (!merge) history.push(model.val);
+    if (history.length > 200) history.shift();
+    historyLen.val = history.length;
+    coalesce = key ? { key, t: now } : null;
+    model.val = next;
+    if (!key) version.val++;
+  }
+
+  function undo() {
+    const prev = history.pop();
+    if (!prev) return;
+    historyLen.val = history.length;
+    coalesce = null;
+    model.val = prev;
+    version.val++;
+  }
+
+  function select(id: string | null, opts?: { renaming?: boolean }) {
+    const changed = id !== selId.val;
+    selId.val = id;
+    if (changed && !opts?.renaming) inspectorRev.val++;
+    const p = id ? parseId(id) : null;
+    if (!opts?.renaming) {
+      selection.val =
+        p && (KINDS as readonly string[]).includes(p.kind)
+          ? { ...EMPTY_SELECTION, [p.kind]: [(p as any).id] }
+          : EMPTY_SELECTION;
+    }
+    if (mode.val.mode === "assign" && id !== mode.val.entry) mode.val = { mode: "view", entry: null };
+  }
+
+  function changeSelection(next: Partial<MultiSelection>) {
+    const sel: MultiSelection = { ...EMPTY_SELECTION, ...next };
+    selection.val = sel;
+    const all = KINDS.flatMap((k) => sel[k].map((id) => `${k}-${id}`));
+    const nextSelId = all.length === 1 ? all[0] : null;
+    if (nextSelId !== selId.val) {
+      selId.val = nextSelId;
+      inspectorRev.val++;
+    }
+  }
+
+  // Persist layout to localStorage
+  van.derive(() => {
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout.val));
+    } catch {}
+  });
+
+  // Sync model edits -> engine + autosave + prune stale selection ids
+  let firstModel = true;
+  van.derive(() => {
+    const m = model.val;
+    viewerRef?.setModel(m);
+    save(m);
+
+    // Drop selected ids that no longer exist
+    const exists = {
+      point: new Set(m.points.map(([id]: [number, any]) => id)),
+      line: new Set(m.lines.map(([id]: [number, any]) => id)),
+      polygon: new Set(m.polygons.map(([id]: [number, any]) => id)),
+    };
+    const curSel = selection.val;
+    if (KINDS.some((k) => curSel[k].some((id) => !exists[k].has(id)))) {
+      selection.val = {
+        point: curSel.point.filter((id) => exists.point.has(id)),
+        line: curSel.line.filter((id) => exists.line.has(id)),
+        polygon: curSel.polygon.filter((id) => exists.polygon.has(id)),
+      };
+    }
+
+    if (firstModel) {
+      firstModel = false;
+      return;
+    }
+
+    let want = activeLoad.val;
+    if (want && !m.loadCases.includes(want) && !m.loadCombinations.some((c: any) => c.name === want)) {
+      want = null;
+      activeLoad.val = null;
+    }
+    try {
+      results.val = solveOnce(m, want);
+      engineError.val = null;
+    } catch (e) {
+      engineError.val = e instanceof Error ? e.message : String(e);
+    }
+  });
+
+  // Layout helpers
+  const setCollapsed = (region: "left" | "right" | "bottom", value: boolean) => {
+    layout.val = { ...layout.val, collapsed: { ...layout.val.collapsed, [region]: value } };
+  };
+  const setSize = (region: "left" | "right" | "bottom", px: number) => {
+    layout.val = { ...layout.val, sizes: { ...layout.val.sizes, [region]: px } };
+  };
+  const setPanel = (name: "view" | "display" | "assign" | "inspector", value: boolean) => {
+    layout.val = { ...layout.val, panels: { ...layout.val.panels, [name]: value } };
+  };
+  const setGroup = (name: string, value: boolean) => {
+    layout.val = { ...layout.val, groups: { ...layout.val.groups, [name]: value } };
+  };
+  const groupOpen = (name: string) => layout.val.groups[name] !== false;
+  const isMaximised = () => {
+    const c = layout.val.collapsed;
+    return c.left && c.right && c.bottom;
+  };
+  const toggleMaximise = () => {
+    const v = !isMaximised();
+    layout.val = { ...layout.val, collapsed: { left: v, right: v, bottom: v } };
+  };
+
+  function chooseLoad(value: string) {
+    const name = value || null;
+    try {
+      results.val = solveOnce(model.val, name);
+      activeLoad.val = name;
+      engineError.val = null;
+    } catch (e) {
+      engineError.val = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  // Plane views
+  function planeLocations(plane: "XY" | "XZ" | "YZ") {
+    const axis = PLANE_NORMAL[plane];
+    const out = new Map<number, string | null>();
+    model.val.gridLines.forEach((e: any) =>
+      (e.params?.[axis] || []).forEach(
+        (g: any) => typeof g.ordinate === "number" && !out.has(g.ordinate) && out.set(g.ordinate, g.id),
+      ),
+    );
+    model.val.points.forEach(([, p]: [number, number[]]) => {
+      const v = Math.round((p[AXIS[axis]] ?? 0) * 1e6) / 1e6;
+      if (!out.has(v)) out.set(v, null);
+    });
+    return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([value, id]) => ({ value, id }));
+  }
+
+  function choosePlane(plane: "XY" | "XZ" | "YZ" | null) {
+    if (!plane) {
+      view.val = null;
+      return;
+    }
+    if (view.val?.plane === plane) return;
+    const axis = AXIS[PLANE_NORMAL[plane]];
+    const pts = new Map<number, number[]>(model.val.points);
+    const locs = planeLocations(plane);
+    let best = plane === workPlane ? workPlaneOffset : locs[0]?.value ?? 0;
+    let bestCount = -1;
+    locs.forEach(({ value }) => {
+      const count = model.val.lines.filter(([, [a, b]]: [number, [number, number]]) =>
+        [a, b].every((id) => Math.abs((pts.get(id)?.[axis] ?? NaN) - value) < 1e-6),
+      ).length;
+      if (count > bestCount) [best, bestCount] = [value, count];
+    });
+    view.val = { plane, offset: best };
+  }
+
+  function stepPlane(dir: number) {
+    const v = view.val;
+    if (!v) return;
+    const locs = planeLocations(v.plane).map((l) => l.value);
+    const next =
+      dir > 0 ? locs.find((x) => x > v.offset + 1e-9) : [...locs].reverse().find((x) => x < v.offset - 1e-9);
+    if (next !== undefined) view.val = { ...v, offset: next };
+  }
+
+  // Create & delete
+  function addItem(value: string) {
+    if (!value) return;
+    const m = model.val;
+    if (value === "case") {
+      const name = uniqueName(allNames(m), "Case");
+      commit({ ...m, loadCases: [...m.loadCases, name] });
+      select("case-" + name);
+      return;
+    }
+    if (value === "combo") {
+      const name = uniqueName(allNames(m), "Combination");
+      const factors = Object.fromEntries(m.loadCases.map((n: string) => [n, 1]));
+      commit({ ...m, loadCombinations: [...m.loadCombinations, { name, factors }] });
+      select("combo-" + name);
+      return;
+    }
+    const [field, templateId] = value.split("|");
+    const entry: any = {
+      name: uniqueName(allNames(m), templateLabel(templateId)),
+      templateId,
+      geometry: [],
+      params: templateId === "grid-system" ? { x: [], y: [], z: [] } : primitiveDefaults(templateId),
+    };
+    if (field === "loads") {
+      const lc = m.loadCases.includes(activeLoad.val) ? activeLoad.val : m.loadCases[0];
+      if (lc) entry.loadCase = lc;
+    }
+    const kind = kindOf(entry);
+    if (kind && selection.val[kind].length) entry.geometry = [...selection.val[kind]];
+    const next = { ...m, [field]: [...m[field], entry] };
+    commit(next);
+    const id = `${field}-${next[field].length - 1}`;
+    select(id);
+    if (kind && !entry.geometry.length) mode.val = { mode: "assign", entry: id };
+  }
+
+  function deleteSelected() {
+    const p = parseId(selId.val);
+    if (!p) return;
+    const m = model.val;
+    if (p.kind === "entry") commit({ ...m, [p.field]: m[p.field].filter((_: any, i: number) => i !== p.index) });
+    else if (p.kind === "combo")
+      commit({ ...m, loadCombinations: m.loadCombinations.filter((c: any) => c.name !== p.name) });
+    else if (p.kind === "case")
+      commit({
+        ...m,
+        loadCases: m.loadCases.filter((n: string) => n !== p.name),
+        loadCombinations: m.loadCombinations.map((c: any) => {
+          const factors = { ...c.factors };
+          delete factors[p.name];
+          return { ...c, factors };
+        }),
+      });
+    else if (p.kind === "point") commit(applyEdit(m, { type: "delete-point", id: p.id }, kindOf).model);
+    else if (p.kind === "line") commit(applyEdit(m, { type: "delete-line", id: p.id }, kindOf).model);
+    else if (p.kind === "polygon") commit({ ...m, polygons: m.polygons.filter(([id]: [number, any]) => id !== p.id) });
+    select(null);
+    mode.val = { mode: "view", entry: null };
+  }
+
+  function deleteSelection() {
+    let next = model.val;
+    selection.val.polygon.forEach((id) => (next = { ...next, polygons: next.polygons.filter(([g]: [number, any]) => g !== id) }));
+    selection.val.line.forEach((id) => (next = applyEdit(next, { type: "delete-line", id }, kindOf).model));
+    selection.val.point.forEach((id) => (next = applyEdit(next, { type: "delete-point", id }, kindOf).model));
+    commit(next);
+    select(null);
+  }
+
+  function applyTypedTo(field: string, templateId: string, kind: GeoKind, ids: number[], type: string) {
+    if (!type) return commit(unassignFromField(model.val, field, ids, kind, kindOf, (e: any) => e.templateId === templateId));
+    const name = humanize(type) + (field === "supports" ? " support" : " release");
+    commit(assignToField(model.val, field, { templateId, params: { type }, ids, kind, exclusive: true, name, paramsOf }, kindOf).model);
+  }
+
+  function applyTyped(field: string, templateId: string, kind: GeoKind, type: string) {
+    if (selection.val[kind].length) applyTypedTo(field, templateId, kind, selection.val[kind], type);
+  }
+
+  // Inspector edits
+  function onInspectorChange(key: string, value: any) {
+    const id = selId.val;
+    const p = parseId(id);
+    if (!p) return;
+    const m = model.val;
+    const coalesceKey = `${id}|${key}`;
+
+    if (key.startsWith("__load:")) {
+      const [, i, param] = key.split(":");
+      const v = asNumber(value);
+      if (v === null) return;
+      commit(
+        { ...m, loads: m.loads.map((e: any, j: number) => (j === Number(i) ? { ...e, params: { ...e.params, [param]: v } } : e)) },
+        coalesceKey,
+      );
+      return;
+    }
+
+    if (p.kind === "point") {
+      if (key === "__support") return applyTypedTo("supports", "point-support", "point", [p.id], value);
+      const axis = ({ __x: 0, __y: 1, __z: 2 } as Record<string, number>)[key];
+      const v = asNumber(value);
+      if (axis === undefined || v === null) return;
+      commit(
+        { ...m, points: m.points.map(([pid, pt]: [number, number[]]) => [pid, pid === p.id ? pt.map((c, i) => (i === axis ? v : c)) : pt]) },
+        coalesceKey,
+      );
+      return;
+    }
+
+    if (p.kind === "line") {
+      if (key === "__start" || key === "__end") {
+        const pid = Number(value);
+        const line = m.lines.find(([lid]: [number, number[]]) => lid === p.id)?.[1];
+        if (!line) return;
+        const next = key === "__start" ? [pid, line[1]] : [line[0], pid];
+        if (next[0] === next[1]) return;
+        commit({ ...m, lines: m.lines.map(([lid, l]: [number, number[]]) => [lid, lid === p.id ? next : l]) });
+      } else if (key === "__design") {
+        if (value === "") return commit(unassignFromField(m, "design", [p.id], "line", kindOf));
+        commit(assignToEntry(m, "design", Number(value), [p.id], "line", kindOf, true).model);
+      } else if (key === "__release") {
+        applyTypedTo("releases", "releases", "line", [p.id], value);
+      } else if (key === "__mesh") {
+        const n = asNumber(value);
+        if (n === null || n < 1) return;
+        commit(
+          assignToField(m, "mesh", { templateId: "line-mesh", params: { divisions: Math.round(n) }, ids: [p.id], kind: "line", exclusive: true, name: "Line mesh", paramsOf }, kindOf).model,
+          coalesceKey,
+        );
+      }
+      return;
+    }
+
+    if (p.kind === "polygon") {
+      if (key === "__polygon") {
+        const valid = new Set(m.points.map(([pid]: [number, any]) => pid));
+        const ring = String(value).split(/[\s,;]+/).filter(Boolean).map(Number);
+        if (ring.length < 3 || ring.some((pid) => !valid.has(pid)) || new Set(ring).size !== ring.length) return;
+        commit({ ...m, polygons: m.polygons.map(([pid, r]: [number, number[]]) => [pid, pid === p.id ? ring : r]) }, coalesceKey);
+      } else if (key === "__design") {
+        if (value === "") return commit(unassignFromField(m, "design", [p.id], "polygon", kindOf));
+        commit(assignToEntry(m, "design", Number(value), [p.id], "polygon", kindOf, true).model);
+      }
+      return;
+    }
+
+    if (key === "__name") {
+      const name = String(value).trim();
+      if (!name) return;
+      if (p.kind === "case") {
+        if (allNames(m).includes(name)) return;
+        commit(renameLoadCase(m, p.name, name), coalesceKey + name);
+        if (activeLoad.val === p.name) activeLoad.val = name;
+        select("case-" + name, { renaming: true });
+      } else if (p.kind === "combo") {
+        if (allNames(m).includes(name)) return;
+        commit(
+          { ...m, loadCombinations: m.loadCombinations.map((c: any) => (c.name === p.name ? { ...c, name } : c)) },
+          coalesceKey + name,
+        );
+        if (activeLoad.val === p.name) activeLoad.val = name;
+        select("combo-" + name, { renaming: true });
+      } else if (p.kind === "entry") {
+        commit({ ...m, [p.field]: m[p.field].map((e: any, i: number) => (i === p.index ? { ...e, name } : e)) }, coalesceKey);
+      }
+      return;
+    }
+
+    if (p.kind === "combo") {
+      const v = asNumber(value);
+      if (v === null) return;
+      commit(
+        {
+          ...m,
+          loadCombinations: m.loadCombinations.map((c: any) =>
+            c.name === p.name ? { ...c, factors: { ...c.factors, [key]: v } } : c,
+          ),
+        },
+        coalesceKey,
+      );
+      return;
+    }
+
+    if (p.kind !== "entry") return;
+    const entry = m[p.field][p.index];
+    if (!entry) return;
+    let next: any;
+    if (key === "loadCase") next = { ...entry, loadCase: value };
+    else if (key === "__geometry") {
+      const kind = kindOf(entry)!;
+      const valid = m[kind + "s"].map(([gid]: [number, any]) => gid);
+      next = { ...entry, geometry: parseIdList(value, valid).ids };
+    } else if (key === "__template") {
+      if (value === entry.templateId) return;
+      const sameKind = kindOf({ templateId: value }) === kindOf(entry);
+      commit({
+        ...m,
+        [p.field]: m[p.field].map((e: any, i: number) =>
+          i === p.index ? { ...e, templateId: value, params: primitiveDefaults(value), geometry: sameKind ? e.geometry : [] } : e,
+        ),
+      });
+      return;
+    } else {
+      const current = { ...primitiveDefaults(entry.templateId), ...entry.params }[key];
+      let v = value;
+      if (typeof current === "number") {
+        v = asNumber(value);
+        if (v === null) return;
+      }
+      next = { ...entry, params: { ...entry.params, [key]: v } };
+    }
+    commit({ ...m, [p.field]: m[p.field].map((e: any, i: number) => (i === p.index ? next : e)) }, coalesceKey);
+  }
+
+  return {
+    modelName,
+    workPlane,
+    workPlaneOffset,
+    templatesOf,
+    templateById,
+    templateLabel,
+    kindOf,
+    primitiveDefaults,
+    paramsOf,
+    withDefaults,
+    // states
+    model,
+    results,
+    summary,
+    engineError,
+    selId,
+    selection,
+    filter,
+    hoverId,
+    mode,
+    activeLoad,
+    tab,
+    display,
+    view,
+    diagram,
+    layout,
+    version,
+    inspectorRev,
+    historyLen,
+    loadForm,
+    supportType,
+    releaseType,
+    section,
+    other,
+    // viewer hook
+    setViewer,
+    getViewerInstance,
+    // actions
+    commit,
+    undo,
+    select,
+    changeSelection,
+    setCollapsed,
+    setSize,
+    setPanel,
+    setGroup,
+    groupOpen,
+    isMaximised,
+    toggleMaximise,
+    chooseLoad,
+    planeLocations,
+    choosePlane,
+    stepPlane,
+    addItem,
+    deleteSelected,
+    deleteSelection,
+    applyTypedTo,
+    applyTyped,
+    onInspectorChange,
+    duplicateSelectedEntry: (field: string, index: number) => {
+      const r = duplicateEntry(model.val, field, index);
+      commit(r.model);
+      select(`${field}-${r.index}`);
+    },
+    assignGeometryToEntry: (field: string, index: number, ids: number[], add: boolean) => {
+      commit(assignGeometry(model.val, field, index, ids, add));
+    },
+    applyViewerEdit: (op: any) => {
+      const { model: next, created } = applyEdit(model.val, op, kindOf);
+      commit(next);
+      if (created) select(created);
+      else if (op.type === "move-point") select(`point-${op.id}`);
+    },
+    assignLoadToSelection: (how: "add" | "replace" | "remove", loadType: string, loadKind: GeoKind, lc: string, params: any) => {
+      const ids = selection.val[loadKind];
+      if (!ids.length) return;
+      let next = model.val;
+      let caseName = lc;
+      if (!caseName) {
+        caseName = uniqueName(allNames(next), "Case");
+        next = { ...next, loadCases: [...next.loadCases, caseName] };
+      }
+      if (how === "remove") {
+        commit(removeLoads(next, { templateId: loadType, loadCase: caseName, ids }, kindOf));
+        return;
+      }
+      if (!params) return;
+      const r = assignLoad(
+        next,
+        {
+          templateId: loadType,
+          loadCase: caseName,
+          params,
+          ids,
+          replace: how === "replace",
+          name: `${loadType === "point-load" ? "Point load" : "Distributed load"} ${caseName}`,
+          paramsOf,
+        },
+        kindOf,
+      );
+      commit(r.model);
+    },
+    assignSectionToSelection: (sectionKind: GeoKind, sectionValue: string) => {
+      const ids = selection.val[sectionKind];
+      if (!ids.length || !sectionValue) return;
+      let next = model.val;
+      let index: number;
+      if (sectionValue.startsWith("new|")) {
+        const templateId = sectionValue.slice(4);
+        next = {
+          ...next,
+          design: [
+            ...next.design,
+            {
+              name: uniqueName(allNames(next), templateLabel(templateId)),
+              templateId,
+              geometry: [],
+              params: primitiveDefaults(templateId),
+            },
+          ],
+        };
+        index = next.design.length - 1;
+        section.val = String(index);
+      } else {
+        index = Number(sectionValue);
+      }
+      commit(assignToEntry(next, "design", index, ids, sectionKind, kindOf, true).model);
+    },
+    assignOtherToSelection: (field: string, templateId: string, kind: GeoKind, params: Record<string, any>, remove: boolean) => {
+      const ids = selection.val[kind];
+      if (!ids.length) return;
+      if (remove) {
+        commit(unassignFromField(model.val, field, ids, kind, kindOf, (e: any) => e.templateId === templateId));
+        return;
+      }
+      commit(
+        assignToField(
+          model.val,
+          field,
+          { templateId, params, ids, kind, exclusive: true, name: templateLabel(templateId), paramsOf },
+          kindOf,
+        ).model,
+      );
+    },
+    dispose: () => {
+      clearTimeout(saveTimer);
+    },
+  };
+}
