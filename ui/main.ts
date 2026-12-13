@@ -10,6 +10,7 @@ import { EMPTY_SELECTION, createAppState, hoverText } from "./state";
 import { getLayout } from "./layout/getLayout";
 import { getToolbar } from "./toolbar/getToolbar";
 import { getTree } from "./tree/getTree";
+import { getTools } from "./tools/getTools";
 import { getAssign } from "./assign/getAssign";
 import { getInspector } from "./inspector/getInspector";
 import { getResults } from "./results/getResults";
@@ -32,7 +33,7 @@ viewportEl.style.cssText = "position:absolute;inset:0;background:var(--viewport)
 const shell = getLayout({
   state,
   toolbar: getToolbar(state),
-  left: getTree(state),
+  left: [getTree(state), getTools(state)],
   right: [getAssign(state), getInspector(state)],
   bottom: getResults(state),
   statusbar: getAnalysisStatus(state),

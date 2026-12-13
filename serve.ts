@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
+const TOOLS_INDEX_URL = "https://awatif.co/tools/index.json";
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -122,6 +123,18 @@ const awatifApp = {
         writeFileSync(livePath, JSON.stringify(JSON.parse(Buffer.concat(chunks).toString()), null, 2));
         res.statusCode = 204;
         return res.end();
+      }
+      // Same-origin proxy for the tools index (awatif.co sends no CORS headers)
+      if (req.method === "GET" && url === "/__awatif/tools") {
+        res.setHeader("Content-Type", "application/json");
+        try {
+          const upstream = await fetch(TOOLS_INDEX_URL);
+          if (!upstream.ok) throw new Error(`Tools index returned HTTP ${upstream.status}`);
+          return res.end(await upstream.text());
+        } catch (e) {
+          res.statusCode = 502;
+          return res.end(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }));
+        }
       }
       if (url === "/" || url === "/index.html") {
         res.setHeader("Content-Type", "text/html");

@@ -114,6 +114,20 @@
 .sv-tab__meta { color: var(--ink-muted); }
 .sv-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
+/* ---------- ToolList ---------- */
+.sv-toollist { list-style: none; margin: 0; padding: 0; }
+.sv-toollist__row { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); color: var(--ink); }
+.sv-toollist__row:hover { background: var(--surface-hover); }
+.sv-toollist__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.sv-toollist__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-toollist__desc { margin: 0; color: var(--ink-muted); }
+.sv-toollist__link { color: var(--ink-link); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-toollist__link:hover { text-decoration: underline; }
+.sv-toollist__link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.sv-toollist__actions { flex: none; display: flex; align-items: center; gap: var(--space-1); }
+.sv-toollist__actions:empty { display: none; }
+.sv-toollist__retry { padding: var(--space-2) var(--space-3); }
+
 /* ---------- AppShell ---------- */
 .sv-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface-canvas); color: var(--ink); font-family: var(--font-sans); }
 .sv-shell__toolbar { flex: none; display: flex; align-items: center; gap: var(--space-2); height: var(--layout-toolbar); padding: 0 var(--space-3); background: var(--surface-panel); border-bottom: 1px solid var(--border); }

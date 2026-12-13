@@ -105,7 +105,7 @@ export function hoverText(id: string | null, summary: any): string | null {
 export type LayoutState = {
   collapsed: { left: boolean; right: boolean; bottom: boolean };
   sizes: { left?: number; right?: number; bottom?: number };
-  panels: { view: boolean; display: boolean; assign: boolean; inspector: boolean };
+  panels: { view: boolean; display: boolean; assign: boolean; inspector: boolean; tools: boolean };
   groups: Record<string, boolean>;
 };
 
@@ -113,7 +113,7 @@ const LAYOUT_KEY = "awatif.layout";
 const DEFAULT_LAYOUT: LayoutState = {
   collapsed: { left: false, right: false, bottom: false },
   sizes: {},
-  panels: { view: true, display: true, assign: true, inspector: true },
+  panels: { view: true, display: true, assign: true, inspector: true, tools: true },
   groups: {},
 };
 
@@ -363,7 +363,7 @@ export function createAppState(config: any, modelName: string) {
   const setSize = (region: "left" | "right" | "bottom", px: number) => {
     layout.val = { ...layout.val, sizes: { ...layout.val.sizes, [region]: px } };
   };
-  const setPanel = (name: "view" | "display" | "assign" | "inspector", value: boolean) => {
+  const setPanel = (name: keyof LayoutState["panels"], value: boolean) => {
     layout.val = { ...layout.val, panels: { ...layout.val.panels, [name]: value } };
   };
   const setGroup = (name: string, value: boolean) => {
