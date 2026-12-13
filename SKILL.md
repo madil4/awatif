@@ -37,6 +37,7 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
 
 ## Rules
 
+- **Scope first:** read `<repo root>/SCOPE.md` before modeling. If the request hits anything in `.out-of-scope/`, follow its "When a request is out of scope" steps.
 - **Units & sign:** positions in **m**, forces in **kN** (generic section properties in MPa, cm², cm⁴). Gravity on `global-z` is negative (`w < 0`, `Fz < 0`).
 - **No invented loads:** add loads, load cases, or combinations only when the user or source specifies them. A model without loads still runs and returns zero results.
 - **Every line needs a design entry:**
@@ -45,7 +46,7 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
 - **Grid lines first:** always define `gridLines` (`grid-system`) at column lines, load positions, major transitions, symmetry lines, and floor/eaves levels before modeling geometry.
 - **Work plane:** 2D frames lie in `XZ` (Z up, default). For 3D models, set `display: { workPlane: "XY" }`.
 - **Supports & 3D stability:** use `fixed` supports for building foundations unless specified otherwise. Because the solver is 3D, every rigid-body motion—including torsion about a member's own axis—must be restrained (`pinned` + `x-roller` or collinear pins cause `Linear solver failed`). To model a pin without a torsion mechanism, use a `fixed` support plus a `releases` entry (`start` or `end`) on the member end. Never alter loads to make the solver run.
-- **Frame-only linear static:** use `points` and `lines` only. Do not use `polygons` (shells, slabs, walls) or `analysis: "nonlinear"`.
+- **Frame-only linear static:** use `points` and `lines` only, linear static only (see `SCOPE.md`).
 - **Always solve & launch:** never hand-compute results and never draw a static image, SVG, or 2D canvas. Always run `analyze.ts` (and `design.ts` for steel) and launch `serve.ts` (`ui/` provides the interactive three.js viewer).
 
 ## Model Schema & Built-in Templates
