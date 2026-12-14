@@ -1,12 +1,12 @@
-// Live Awatif app entry point: initializes WASM solver, wires reactive state, three.js viewer, and lit-html UI.
+// Live Awatif app entry point: starts the solver worker, wires reactive state, three.js viewer, and lit-html UI.
 import van from "vanjs-core";
 import "./styles/tokens.css";
 import "./styles/controls.css";
-import { initSolver } from "../analyze";
 import { modelModule, exportName, modelName } from "virtual:awatif-app-config";
 import { normalize, pickConfig } from "./model";
 import { parseId } from "./uiData";
 import { EMPTY_SELECTION, createAppState, hoverText } from "./state";
+import { createSolver } from "./solver/createSolver";
 import { getLayout } from "./layout/getLayout";
 import { getToolbar } from "./toolbar/getToolbar";
 import { getModelPanel } from "./modelPanel/getModelPanel";
@@ -25,8 +25,15 @@ darkScheme.addEventListener("change", applyTheme);
 
 const config = pickConfig(modelModule, exportName);
 const initialModel = normalize(config);
-await initSolver();
-const state = createAppState(config, modelName);
+const root = document.getElementById("root")!;
+
+// The first solve runs before the app opens: say so instead of showing a blank page
+const opening = document.createElement("p");
+opening.className = "ui";
+opening.style.cssText = "margin:0;padding:var(--space-4)";
+opening.textContent = "Running the analysis…";
+root.replaceChildren(opening);
+const state = await createAppState(config, modelName, createSolver());
 
 document.title = `${modelName} · Awatif`;
 
@@ -50,7 +57,6 @@ const shell = getLayout({
   },
 });
 
-const root = document.getElementById("root")!;
 root.replaceChildren(shell);
 
 // Mount three.js viewer after the layout shell is in the DOM so dimensions are valid

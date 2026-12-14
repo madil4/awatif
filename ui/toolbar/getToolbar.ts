@@ -1,4 +1,4 @@
-// Header: logo (links to awatif.co), Beta badge, model name, the load being viewed, analysis status when it is not fine, and Undo.
+// Header: logo (links to awatif.co), Beta badge, model name, the load being viewed, analysis status while it runs or when it failed, and Undo.
 import van from "vanjs-core";
 import { html, nothing, render } from "lit-html";
 import { button, select, statusBadge } from "../controls";
@@ -21,6 +21,7 @@ export function getToolbar(state: AppState): HTMLElement {
     const hasHistory = state.historyLen.val > 0;
     const status = state.results.val.status ?? ({} as any);
     const failed = !!state.engineError.val || !status.success;
+    const analyzing = state.analyzing.val;
     const loadOptions = [{ value: "", label: "All loads" }, ...loadSelectionOptions(model)];
 
     render(
@@ -48,7 +49,7 @@ export function getToolbar(state: AppState): HTMLElement {
           value: activeLoad ?? "",
           onChange: (v) => state.chooseLoad(v),
         })}
-        ${status.loading ? statusBadge("info", "Running") : failed ? statusBadge("fail", "Analysis failed") : nothing}
+        ${analyzing ? statusBadge("info", "Running") : failed ? statusBadge("fail", "Analysis failed") : nothing}
         <span class="sv-toolbar__spacer"></span>
         ${button({
           size: "sm",

@@ -1,9 +1,8 @@
 // Reactive application state (vanjs-core) and actions shared by all UI modules.
 import van, { type State } from "vanjs-core";
 import { ComponentsType, templates } from "../components";
-import { analyze } from "../analyze";
-import { design } from "../design";
 import type { AnalysisResult } from "../data-model";
+import type { Solver } from "./solver/createSolver";
 import {
   COMPONENT_FIELDS,
   allNames,
@@ -146,11 +145,11 @@ export type DisplayState = {
   utilization: boolean;
 };
 
-export type AppState = ReturnType<typeof createAppState>;
+export type AppState = Awaited<ReturnType<typeof createAppState>>;
 
-export function createAppState(config: any, modelName: string) {
+// Analysis and design run in the solver's worker, so the app stays responsive while a model solves
+export async function createAppState(config: any, modelName: string, solver: Solver) {
   const initialModel = normalize(config);
-  const extra = config.extraComponents ? { extraComponents: config.extraComponents } : {};
   const workPlane = config.display?.workPlane ?? "XZ";
   const workPlaneOffset = config.display?.workPlaneOffset ?? 0;
 
@@ -184,16 +183,9 @@ export function createAppState(config: any, modelName: string) {
     return out;
   }
 
-  function solveOnce(m: any, wantLoad?: string | null): AnalysisResult {
-    const full = { ...config, ...m, ...extra };
-    const res = analyze(full, wantLoad);
-    const designs = res.status.success ? design(res, full) : new Map();
-    return { ...res, designs };
-  }
-
   // Open on the first combination, which is what members are checked against, unless the model names a load
   const initialLoad = config.display?.activeLoadCase ?? initialModel.loadCombinations[0]?.name;
-  const initialResults = solveOnce(initialModel, initialLoad);
+  const initialResults = (await solver.solve(initialModel, initialLoad))!;
   // With code checks, open on utilization colours with the loads hidden
   const hasChecks = [...(initialResults.designs?.values() ?? [])].some((d: any) => typeof d?.utilization === "number");
 
@@ -201,6 +193,7 @@ export function createAppState(config: any, modelName: string) {
   const model: State<any> = van.state(initialModel);
   const results: State<AnalysisResult> = van.state(initialResults);
   const engineError: State<string | null> = van.state(null);
+  const analyzing: State<boolean> = van.state(false);
   const selId: State<string | null> = van.state(null);
   const selection: State<MultiSelection> = van.state(EMPTY_SELECTION);
   const filter: State<Record<GeoKind, boolean>> = van.state({ point: true, line: true, polygon: true });
@@ -316,7 +309,32 @@ export function createAppState(config: any, modelName: string) {
     } catch {}
   });
 
-  // Sync model edits -> engine + autosave + prune stale selection ids
+  // Solve in the worker. The last results stay on screen until the newest request's results
+  // arrive; results of requests replaced in the meantime are dropped.
+  let latestRun = 0;
+  let runningTimer: ReturnType<typeof setTimeout> | undefined;
+  async function runAnalysis(m: any, load: string | null) {
+    const run = ++latestRun;
+    // Show "Running" only for solves that take a while, so it does not flash on every edit
+    clearTimeout(runningTimer);
+    runningTimer = setTimeout(() => (analyzing.val = true), 150);
+    try {
+      const res = await solver.solve(m, load);
+      if (run !== latestRun || !res) return;
+      results.val = res;
+      engineError.val = null;
+    } catch (e) {
+      if (run === latestRun) engineError.val = e instanceof Error ? e.message : String(e);
+    } finally {
+      if (run === latestRun) {
+        clearTimeout(runningTimer);
+        analyzing.val = false;
+      }
+    }
+  }
+
+  // Sync model edits -> engine + autosave + prune stale selection ids.
+  // Selection and load are read with rawVal: changing them alone must not re-solve.
   let firstModel = true;
   van.derive(() => {
     const m = model.val;
@@ -329,7 +347,7 @@ export function createAppState(config: any, modelName: string) {
       line: new Set(m.lines.map(([id]: [number, any]) => id)),
       polygon: new Set(m.polygons.map(([id]: [number, any]) => id)),
     };
-    const curSel = selection.val;
+    const curSel = selection.rawVal;
     if (KINDS.some((k) => curSel[k].some((id) => !exists[k].has(id)))) {
       selection.val = {
         point: curSel.point.filter((id) => exists.point.has(id)),
@@ -343,17 +361,12 @@ export function createAppState(config: any, modelName: string) {
       return;
     }
 
-    let want = activeLoad.val;
+    let want = activeLoad.rawVal;
     if (want && !m.loadCases.includes(want) && !m.loadCombinations.some((c: any) => c.name === want)) {
       want = null;
       activeLoad.val = null;
     }
-    try {
-      results.val = solveOnce(m, want);
-      engineError.val = null;
-    } catch (e) {
-      engineError.val = e instanceof Error ? e.message : String(e);
-    }
+    runAnalysis(m, want);
   });
 
   // Layout helpers
@@ -381,13 +394,8 @@ export function createAppState(config: any, modelName: string) {
 
   function chooseLoad(value: string) {
     const name = value || null;
-    try {
-      results.val = solveOnce(model.val, name);
-      activeLoad.val = name;
-      engineError.val = null;
-    } catch (e) {
-      engineError.val = e instanceof Error ? e.message : String(e);
-    }
+    activeLoad.val = name;
+    runAnalysis(model.val, name);
   }
 
   // Plane views
@@ -667,6 +675,7 @@ export function createAppState(config: any, modelName: string) {
     results,
     summary,
     engineError,
+    analyzing,
     selId,
     selection,
     filter,

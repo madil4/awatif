@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Serves a model as the live Awatif app (lit-html + vanjs-core UI and three.js
-// viewer in ui/, backed by analyze.ts and design.ts running in the browser).
+// viewer in ui/, backed by analyze.ts and design.ts running in a browser Web Worker).
 // Every edit re-runs the analysis. Saving model.ts reloads the app.
 //
 // Usage: node serve.ts <path/to/model.ts> [--export <name>] [--port <n>] [--open]
