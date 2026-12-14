@@ -2,6 +2,7 @@
 // a point's coordinates and support, a line's ends, section and release, an entry's parameters.
 import { html, nothing, type TemplateResult } from "lit-html";
 import { keyed } from "lit-html/directives/keyed.js";
+import { getLineWeights, templates } from "../../components";
 import { button } from "../controls";
 import { formatIdList } from "../model";
 import { UNITS, humanize, inspector, parseId, type PropertyGroup, type PropertyRow } from "../uiData";
@@ -12,6 +13,16 @@ import { renderGridEditor, renderPropertyGrid } from "../properties/propertyGrid
 function loadRows(state: AppState, model: any, kind: GeoKind, id: number): PropertyRow[] {
   const rows: PropertyRow[] = [];
   model.loads.forEach((e: any, i: number) => {
+    if (e.templateId === "self-weight") {
+      // Read-only: it follows the line's section; edit the factor on the entry
+      if (kind !== "line") return;
+      const w = getLineWeights({ design: model.design, lineIds: [id], templates }).get(id);
+      if (w !== undefined) {
+        const factor = state.paramsOf(e).factor ?? 1;
+        rows.push({ label: `${e.name} w`, value: (-w * factor).toFixed(3), unit: "kN/m", numeric: true });
+      }
+      return;
+    }
     if (state.kindOf(e) !== kind || !e.geometry.includes(id)) return;
     const params = state.paramsOf(e);
     const keys =

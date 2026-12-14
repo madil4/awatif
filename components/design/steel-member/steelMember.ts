@@ -1,6 +1,6 @@
 import type { DesignTemplate } from "../data-model.ts";
 import { getDesign, type SteelMemberDesign } from "./getDesign.ts";
-import { E_STEEL, G_STEEL, STEEL_PROFILES } from "./steelProfiles.ts";
+import { E_STEEL, GAMMA_STEEL, G_STEEL, STEEL_PROFILES } from "./steelProfiles.ts";
 
 export type SteelMemberParams = {
   profile: string; // e.g. "IPE 300"
@@ -28,6 +28,7 @@ export const steelMember: DesignTemplate<SteelMemberParams, SteelMemberDesign> =
       momentInertiaZ: profile.Iz / 1e12, // mm⁴ → m⁴ (weak axis)
       shearModulus: G_STEEL * 1e3, // MPa → kN/m²
       torsionalConstant: profile.It / 1e12, // mm⁴ → m⁴
+      unitWeight: GAMMA_STEEL, // kN/m³
     };
   },
 

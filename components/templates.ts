@@ -2,6 +2,7 @@ import { lineMesh } from "./mesh/line-mesh/lineMesh.ts";
 import { imperfections } from "./imperfections/imperfections.ts";
 import { pointLoad } from "./loads/point-load/pointLoad.ts";
 import { distributedLoad } from "./loads/distributed-load/distributedLoad.ts";
+import { selfWeight } from "./loads/self-weight/selfWeight.ts";
 import { loadCase } from "./load-cases/load-case/loadCase.ts";
 import { loadCombination } from "./load-combinations/load-combination/loadCombination.ts";
 import { pointSupport } from "./supports/point-support/pointSupport.ts";
@@ -20,6 +21,7 @@ export const templates = new Map<ComponentsType, Map<string, any>>([
     new Map<string, any>([
       ["point-load", pointLoad],
       ["distributed-load", distributedLoad],
+      ["self-weight", selfWeight],
     ]),
   ],
   [ComponentsType.LOAD_CASES, new Map<string, any>([["load-case", loadCase]])],

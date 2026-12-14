@@ -93,5 +93,6 @@ export const STEEL_GRADES: Record<string, SteelGradeProps> = {
 // Material constants (EN 1993-1-1)
 export const E_STEEL = 210000; // MPa
 export const G_STEEL = 81000;  // MPa
+export const GAMMA_STEEL = 78.5; // kN/m³, EN 1991-1-1 Table A.4 (upper value)
 export const GAMMA_M0 = 1.0;   // Cl. 6.1
 export const GAMMA_M1 = 1.0;   // Cl. 6.1

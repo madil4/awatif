@@ -55,6 +55,7 @@ export type ElementProps = {
   momentInertiaY: number;
   shearModulus: number;
   torsionalConstant: number;
+  unitWeight?: number; // kN/m³, read by the self-weight load; the solver ignores it
 };
 
 export type Nodes = NonNullable<Mesh["nodes"]>["val"];
@@ -113,6 +114,8 @@ export type AnalysisResult = {
   displacements: Mesh["displacements"]["val"];
   reactions: Mesh["reactions"]["val"];
   internalForces: Mesh["internalForces"]["val"];
+  // Sum of the nodal forces the run applied [Fx, Fy, Fz] in kN, to check the reactions against
+  appliedLoad?: [number, number, number];
   designs: Map<number, Record<string, any>>;
 };
 

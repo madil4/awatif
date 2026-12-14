@@ -179,15 +179,6 @@ export function analyze(
       templates,
     });
 
-    const loads = getLoads({
-      components,
-      geometryMapping: meshData.geometryMapping,
-      templates,
-      activeSelection,
-      nodes: meshData.nodes,
-      elements: meshData.elements,
-    });
-
     const supports = getSupports({
       components,
       geometryMapping: meshData.geometryMapping,
@@ -215,6 +206,23 @@ export function analyze(
       }),
       localAxes,
     );
+
+    // After the section properties: self-weight reads each element's area and unit weight
+    const loads = getLoads({
+      components,
+      geometryMapping: meshData.geometryMapping,
+      templates,
+      activeSelection,
+      nodes: meshData.nodes,
+      elements: meshData.elements,
+      elementsProps,
+    });
+    const appliedLoad: [number, number, number] = [0, 0, 0];
+    loads.forEach((l) => {
+      appliedLoad[0] += l[0];
+      appliedLoad[1] += l[1];
+      appliedLoad[2] += l[2];
+    });
 
     const solved = getPositionsAndForcesCpp(
       meshData.nodes,
@@ -249,6 +257,7 @@ export function analyze(
       displacements,
       reactions,
       internalForces,
+      appliedLoad,
       designs: new Map(),
     };
   } catch (e) {
@@ -327,6 +336,7 @@ function summarizeRun(results: AnalysisResult, config: AppConfig) {
     analysis: results.analysis,
     status: results.status,
     maxDisplacement,
+    appliedLoad: results.appliedLoad ?? [0, 0, 0],
     reactions,
     lines,
   };
@@ -361,6 +371,8 @@ function printSummary(runs: ReturnType<typeof summarizeRun>[]) {
       sum[2] += r.Fz;
     }
     console.log(`  Sum: Fx ${f(sum[0])}  Fy ${f(sum[1])}  Fz ${f(sum[2])}`);
+    const a = run.appliedLoad;
+    console.log(`  Applied: Fx ${f(a[0])}  Fy ${f(a[1])}  Fz ${f(a[2])} (the sum should be its opposite)`);
     console.log("Line force envelopes [kN, kNm] (min / max):");
     for (const l of run.lines) {
       const cell = (k: string) => `${k} ${f(l[k].min)}/${f(l[k].max)}`;

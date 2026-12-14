@@ -159,9 +159,11 @@ export function createAppState(config: any, modelName: string) {
   COMPONENT_FIELDS.forEach((f) => templatesOf(f).forEach((t: any, id: string) => templateById.set(id, t)));
   const templateLabel = (id: string) => TEMPLATE_NAMES[id] ?? templateById.get(id)?.name ?? id;
 
+  // Grid systems and whole-model loads (self-weight) have no geometry to assign
   function kindOf(entry: { templateId: string }): GeoKind | null {
     if (entry.templateId === "grid-system") return null;
-    return (templateById.get(entry.templateId)?.geometryKind ?? "line") as GeoKind;
+    const kind = templateById.get(entry.templateId)?.geometryKind ?? "line";
+    return kind === "model" ? null : (kind as GeoKind);
   }
 
   function primitiveDefaults(templateId: string): Record<string, any> {

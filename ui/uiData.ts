@@ -5,6 +5,7 @@ export const TEMPLATE_NAMES: Record<string, string> = {
   "triangle-mesh": "Triangle mesh",
   "point-load": "Point load",
   "distributed-load": "Distributed load",
+  "self-weight": "Self-weight",
   "point-support": "Point support",
   releases: "Releases",
   "local-axes": "Local axes",
@@ -55,6 +56,7 @@ export const UNITS: Record<string, string> = {
   momentInertiaY: "cm⁴",
   momentInertiaZ: "cm⁴",
   torsionalConstant: "cm⁴",
+  unitWeight: "kN/m³",
   theta0: "rad",
   angle: "°",
 };
@@ -63,6 +65,7 @@ const LABELS: Record<string, string> = {
   momentInertiaY: "Moment of inertia Y",
   momentInertiaZ: "Moment of inertia Z",
   torsionalConstant: "Torsional constant",
+  unitWeight: "Unit weight",
   theta0: "θ₀",
   bowRatioDenominator: "Bow ratio denominator",
   globalInclination: "Global inclination",
@@ -283,6 +286,8 @@ function entryInspector(model: any, field: string, entry: any) {
       key: "__geometry",
       placeholder: "None, e.g. 1, 3, 5-8",
     });
+  } else if (entry.templateId === "self-weight") {
+    assign.push(ro("Lines", "All lines"));
   }
   if (field === "loads") {
     assign.push({

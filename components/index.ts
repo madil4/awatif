@@ -51,6 +51,7 @@ export {
   applyLocalAxesToForces,
 } from "./local-axes/applyLocalAxes.ts";
 export { getElementsProps } from "./design/getElementsProps.ts";
+export { getLineWeights } from "./design/getLineWeights.ts";
 export { getDesigns } from "./design/getDesigns.ts";
 export {
   getPositionsAndForcesCpp,

@@ -1,8 +1,9 @@
-// Loads layer: point load & distributed load arrows, value labels, and hit-test segments.
+// Loads layer: point load, distributed load & self-weight arrows, value labels, and hit-test segments.
 import * as THREE from "three";
+import { getLineWeights, templates } from "../../../components";
 import { fmt, label, localAxes, maybeFade, type LayerContext } from "../common";
 
-export function addLoads({ root, state, draw, s, color, loadVisible }: LayerContext): void {
+export function addLoads({ root, state, draw, s, sel, color, loadVisible }: LayerContext): void {
   if (!state.display.loads) return;
   const { points: pts, lines, ghost } = draw;
 
@@ -59,6 +60,20 @@ export function addLoads({ root, state, draw, s, color, loadVisible }: LayerCont
         }
         if (state.display.loadLabels && mid) {
           root.add(maybeFade(label(`w ${fmt(p.w)} kN/m`, mid, "var(--elem-load)"), faded));
+        }
+      });
+    } else if (entry.templateId === "self-weight") {
+      // One short arrow down at each line's middle; its kN/m only on a hovered or selected line
+      const weights = getLineWeights({ design: state.model.design || [], lineIds: lines.keys(), templates });
+      const down = new THREE.Vector3(0, 0, -1);
+      lines.forEach((l, lid) => {
+        const w = (weights.get(lid) ?? 0) * (p.factor ?? 1);
+        if (!w) return;
+        const faded = ghost.line.has(lid);
+        const tail = arrow(entryId, new THREE.Vector3().lerpVectors(l[0], l[1], 0.5), down, s * 1.2, c, faded);
+        const shown = state.hovered === `line-${lid}` || sel.line.has(lid);
+        if (state.display.loadLabels && shown) {
+          root.add(maybeFade(label(`SW ${fmt(-w, 2)} kN/m`, tail, "var(--elem-load)"), faded));
         }
       });
     }
