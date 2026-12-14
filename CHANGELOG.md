@@ -5,6 +5,7 @@
 - Added a `self-weight` load: one entry weighs every member, γ·A per metre from its section (steel 78.5 kN/m³; `unitWeight` on `generic-member`, default 25 kN/m³). The app draws it, shows each line's weight and includes it in the reaction check.
 - `analyze.ts` prints the applied load total next to the reaction sum.
 - The skill adds self-weight to every model, in its own `Self-weight` load case, unless the user says to leave it out; it stays the only load the agent adds unasked.
+- Marked Awatif as beta: a notice in the README, a Beta badge in the app header, and a closing line in the agent's report saying a qualified engineer must check the results. The license adds an engineering-responsibility clause and the full no-warranty wording.
 
 ## 4.0.0 - 2026-12-01
 

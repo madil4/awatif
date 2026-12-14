@@ -2,6 +2,9 @@
 
 The open-source harness for agentic structural engineering: the agent builds 3D frame models, Awatif solves and checks them deterministically, and the engineer inspects and edits in a live app.
 
+> [!WARNING]
+> **Beta.** Awatif is under active development and its results may be wrong. It assists a qualified structural engineer; it does not replace one. Check every result independently before relying on it. Provided as is, without warranty or liability: see [LICENSE](LICENSE).
+
 ```mermaid
 flowchart TD
     subgraph Legend

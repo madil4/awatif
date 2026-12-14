@@ -32,7 +32,7 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
    ```
 
    Pass `--port <n>` if 5173 is taken, `--open` to open a browser, or `--export <name>` for multi-config files. Stop the server when the user is done.
-6. Report key results (max displacement, reactions, governing member forces, and steel utilization ratios if checked) with units. If any member uses `generic-member`, state that it is a placeholder and why, and that its self-weight is a placeholder too.
+6. Report key results (max displacement, reactions, governing member forces, and steel utilization ratios if checked) with units. If any member uses `generic-member`, state that it is a placeholder and why, and that its self-weight is a placeholder too. End the report by saying Awatif is beta software and that a qualified engineer must check the results before they are relied on.
 7. **Live edits (`model.live.json`):** `serve.ts` never overwrites `model.ts`; in-app edits autosave to `models/<model-name>/model.live.json` in `AppConfig` shape. Read `model.live.json` to inspect what the user sees in the app, and fold its edits into `model.ts` before updating `model.ts` (saving `model.ts` reloads the app from the file).
 
 ## Rules

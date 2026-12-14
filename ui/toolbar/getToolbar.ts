@@ -1,4 +1,4 @@
-// Header: logo (links to awatif.co), model name, the load being viewed, analysis status when it is not fine, and Undo.
+// Header: logo (links to awatif.co), Beta badge, model name, the load being viewed, analysis status when it is not fine, and Undo.
 import van from "vanjs-core";
 import { html, nothing, render } from "lit-html";
 import { button, select, statusBadge } from "../controls";
@@ -38,6 +38,7 @@ export function getToolbar(state: AppState): HTMLElement {
           </svg>
           <span class="h3 sv-wordmark">Awatif</span>
         </a>
+        <span class="caption sv-badge" style="flex:none" title="Beta: results may be wrong. Check them independently before relying on them.">Beta</span>
         <span class="sv-toolbar__sep"></span>
         <span class="h3 sv-product">${state.modelName}</span>
         ${select({
