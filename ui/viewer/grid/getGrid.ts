@@ -4,7 +4,7 @@ import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { PLANE_AXES, PLANE_NORMAL_AXIS, fade, fmt, label, type LayerContext } from "../common";
 
-export function addGrid({ root, state, draw, s, color, lineMat }: LayerContext): void {
+export function addGrid({ root, state, draw, color, lineMat }: LayerContext): void {
   const { box: bbox, extent } = draw;
 
   // Ground grid: on XY plane under the model in 3D, or on the viewed plane in plane view
@@ -31,7 +31,8 @@ export function addGrid({ root, state, draw, s, color, lineMat }: LayerContext):
   });
   if (!ords.x.length && !ords.y.length && !ords.z.length) return;
 
-  const pad = s * 3;
+  // Bubbles sit outside the model by a share of its size, so their labels clear it at any scale
+  const pad = extent * 0.09;
   const span = {} as Record<"x" | "y" | "z", [number, number]>;
   (["x", "y", "z"] as const).forEach((a) => {
     const vals = ords[a].map((g) => g.ordinate).concat([bbox.min[a], bbox.max[a]]);

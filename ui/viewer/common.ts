@@ -36,6 +36,8 @@ export type DrawSnapshot = {
   polygons: Map<number, THREE.Vector3[]>;
   box: THREE.Box3;
   extent: number;
+  // Size of supports, point dots and arrows (m)
+  s: number;
   ghost: SelectionSets;
   loadArrows: LoadArrowHit[];
 };

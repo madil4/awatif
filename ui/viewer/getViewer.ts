@@ -182,7 +182,11 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     pts.forEach((p) => bbox.expandByPoint(p));
     if (bbox.isEmpty()) bbox.set(new THREE.Vector3(-1, -1, 0), new THREE.Vector3(1, 1, 1));
     const extent = Math.max(bbox.getSize(new THREE.Vector3()).length(), 1);
-    const s = extent * 0.03;
+    // Symbols scale with a typical (median) member, not the whole model, so a large building
+    // does not get oversized supports and arrows; never larger than 3% of the model's diagonal
+    const lengths = [...lines.values()].map(([a, b]) => a.distanceTo(b)).filter((l) => l > 0).sort((a, b) => a - b);
+    const typical = lengths.length ? lengths[Math.floor(lengths.length / 2)] : extent;
+    const s = Math.min(extent * 0.03, typical * 0.1);
 
     const ghost = emptySel();
     if (state.view) {
@@ -197,7 +201,7 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
       });
     }
 
-    draw = { points: pts, lines, polygons, box: bbox, extent, ghost, loadArrows: [] };
+    draw = { points: pts, lines, polygons, box: bbox, extent, s, ghost, loadArrows: [] };
     const color = (n: string) => new THREE.Color(token(n));
     renderer.setClearColor(color("viewport"));
     const deformedShown = !!(results && resultOptions.deformed && results.displacements && results.displacements.length);

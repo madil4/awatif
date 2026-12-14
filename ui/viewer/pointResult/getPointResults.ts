@@ -24,7 +24,7 @@ export function addPointResults({
 }): number {
   const nodes: number[][] = results.nodes || [];
   const disp: number[] = results.displacements || [];
-  const s = draw.extent * 0.03;
+  const s = draw.s;
   const nodeOnPlane = (n: number) =>
     !!nodes[n] && isOnPlane({ x: nodes[n][0], y: nodes[n][1], z: nodes[n][2] }, state.view, draw.extent);
 
