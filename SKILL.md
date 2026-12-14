@@ -16,14 +16,14 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
    node <repo root>/analyze.ts models/<model-name>/model.ts
    ```
 
-   Runs all load cases and combinations and prints status, max displacement, reactions (with sum), and member force envelopes (`--export <name>` if the file exports multiple configs; run `npm install` in the repo root once before first use).
+   Prints the total weight of the structure (kg and kN: γ·A·L of the bare members, without the self-weight factor), then runs all load cases and combinations and prints status, max displacement, reactions (with sum), and member force envelopes (`--export <name>` if the file exports multiple configs; run `npm install` in the repo root once before first use).
 3. Run member design checks headlessly with `design.ts` when using `steel-member`:
 
    ```
    node <repo root>/design.ts models/<model-name>/model.ts
    ```
 
-   Prints per-line utilization, status (`PASS` / `NEAR LIMIT` / `FAIL`), governing Eurocode 3 check, and section class across all load cases and combinations. For custom studies (e.g. parameter sweeps), import `initSolver`, `analyze` from `analyze.ts` and `design` from `design.ts`.
+   Prints per-line utilization, status (`PASS` / `NEAR LIMIT` / `FAIL`), governing Eurocode 3 check, and section class across all load cases and combinations. For custom studies (e.g. parameter sweeps), import `initSolver`, `analyze` and `getWeight` (the total weight, to compare options) from `analyze.ts` and `design` from `design.ts`.
 4. Verify the analysis succeeded, no line is missing a design entry, and each reaction `Sum` is the opposite of the `Applied` total that `analyze.ts` prints. Fix `model.ts` and rerun if not.
 5. Launch the live interactive 3D app in the background and share the URL:
 
@@ -32,7 +32,7 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
    ```
 
    Pass `--port <n>` if 5173 is taken, `--open` to open a browser, or `--export <name>` for multi-config files. Stop the server when the user is done.
-6. Report key results (max displacement, reactions, governing member forces, and steel utilization ratios if checked) with units. If any member uses `generic-member`, state that it is a placeholder and why, and that its self-weight is a placeholder too. End the report by saying Awatif is beta software and that a qualified engineer must check the results before they are relied on.
+6. Report key results (the total weight as `analyze.ts` prints it, never your own sum, max displacement, reactions, governing member forces, and steel utilization ratios if checked) with units. If any member uses `generic-member`, state that it is a placeholder and why, and that its self-weight is a placeholder too. End the report by saying Awatif is beta software and that a qualified engineer must check the results before they are relied on.
 7. **Live edits (`model.live.json`):** `serve.ts` never overwrites `model.ts`; in-app edits autosave to `models/<model-name>/model.live.json` in `AppConfig` shape. Read `model.live.json` to inspect what the user sees in the app, and fold its edits into `model.ts` before updating `model.ts` (saving `model.ts` reloads the app from the file).
 
 ## Rules

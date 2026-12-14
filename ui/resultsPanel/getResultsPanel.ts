@@ -1,6 +1,7 @@
 // Right card, the outputs: Review (the headline numbers) and the selected item's results.
 import van from "vanjs-core";
 import { html, nothing, render, type TemplateResult } from "lit-html";
+import { getModelWeight, templates } from "../../components";
 import { collapseButton, cx, statusBadge } from "../controls";
 import { utilizationStatus } from "../model";
 import { parseId, type PropertyGroup } from "../uiData";
@@ -103,12 +104,35 @@ export function getResultsPanel(state: AppState): HTMLElement {
     const selId = state.selId.val;
     const status = results.status ?? ({} as any);
 
-    // Review: the headline numbers
+    // Review: the headline numbers. One without an action is not a button.
+    const metric = (value: string, label: string, onClick: (() => void) | null, tone?: string, title?: string) => {
+      const cls = cx("sv-metric", tone && `is-${tone}`);
+      const body = html`<span class="display">${value}</span><span class="caption sv-metric__label">${label}</span>`;
+      return onClick
+        ? html`<button type="button" class=${cls} title=${title ?? nothing} @click=${onClick}>${body}</button>`
+        : html`<div class=${cls} title=${title ?? nothing}>${body}</div>`;
+    };
+
+    // The weight of the structure: from the sections, so it shows whatever load is viewed and even when the analysis fails
+    const weight = getModelWeight({ design: model.design ?? [], points: new Map(model.points), lines: new Map(model.lines), templates });
+    const weightTile = weight.lines
+      ? metric(
+          weight.unknown.length ? "–" : Math.round(weight.kg).toLocaleString("en-US").replace(/,/g, "\u202f"),
+          `kg total weight${weight.placeholders.length ? " · incl. placeholders" : ""}`,
+          null,
+          undefined,
+          weight.unknown.length
+            ? `Not weighed: ${weight.unknown.length === 1 ? `line ${weight.unknown[0]} has` : `lines ${weight.unknown.join(", ")} have`} an unknown section`
+            : `${num(weight.kN)} kN · ${num(weight.length, 1)} m of members · γ·A·L of the bare members, without the self-weight factor · kg = kN × 100`,
+        )
+      : nothing;
+
     let review: TemplateResult;
     if (engineError || !status.success) {
       review = html`<div class="sv-review">
         ${statusBadge("fail", "Analysis failed")}
         <p class="ui sv-review__note">${engineError ?? status.error ?? "The model could not be solved."}</p>
+        ${weightTile === nothing ? nothing : html`<div class="sv-review__metrics">${weightTile}</div>`}
       </div>`;
     } else {
       const maxU = summary?.maxDisplacement;
@@ -134,11 +158,6 @@ export function getResultsPanel(state: AppState): HTMLElement {
             .map((v) => num(v, 1))
             .join(" / ")} kN.`,
         );
-      const metric = (value: string, label: string, onClick: (() => void) | null, tone?: string) =>
-        html`<button type="button" class=${cx("sv-metric", tone && `is-${tone}`)} ?disabled=${!onClick} @click=${onClick ?? (() => {})}>
-          <span class="display">${value}</span>
-          <span class="caption sv-metric__label">${label}</span>
-        </button>`;
       review = html`<div class="sv-review">
         <div class="sv-review__metrics">
           ${worst
@@ -149,6 +168,7 @@ export function getResultsPanel(state: AppState): HTMLElement {
             `mm max displacement${maxPoint != null ? ` · point ${maxPoint}` : ""}`,
             maxPoint != null ? () => state.select(`point-${maxPoint}`) : null,
           )}
+          ${weightTile}
         </div>
         ${checked.length
           ? html`<div class="sv-review__pills">${pill("fail", "fail")} ${pill("warn", "near limit")} ${pill("ok", "pass")}</div>`

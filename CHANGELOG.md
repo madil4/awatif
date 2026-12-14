@@ -4,6 +4,7 @@
 
 - Added a `self-weight` load: one entry weighs every member, γ·A per metre from its section (steel 78.5 kN/m³; `unitWeight` on `generic-member`, default 25 kN/m³). The app draws it, shows each line's weight and includes it in the reaction check.
 - `analyze.ts` prints the applied load total next to the reaction sum.
+- The total weight of the structure: γ·A·L of every member from its section, without the self-weight factor, in kg (kN × 100, so an IPE 300 weighs 42.2 kg/m as in the tables). The app shows it in the Review next to max utilization and displacement, whatever load is viewed and even when the analysis fails; `analyze.ts` prints it first; `getWeight(config)` returns it for sweeps; the agent reports it.
 - The skill adds self-weight to every model, in its own `Self-weight` load case, unless the user says to leave it out; it stays the only load the agent adds unasked.
 - Marked Awatif as beta: a notice in the README, a Beta badge in the app header, and a closing line in the agent's report saying a qualified engineer must check the results. The license adds an engineering-responsibility clause and the full no-warranty wording.
 - The app runs analysis and design in a Web Worker, so it stays responsive while a model solves; the header shows "Running" for solves that take a while. Selecting members or switching loads no longer re-solves the model twice or re-saves `model.live.json`.

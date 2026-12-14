@@ -1,6 +1,6 @@
 import { before, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { analyze, initSolver } from "../../../analyze.ts";
+import { analyze, getWeight, initSolver } from "../../../analyze.ts";
 import type { AppConfig } from "../../../data-model.ts";
 import { getLineWeights } from "../../design/getLineWeights.ts";
 import { templates } from "../../templates.ts";
@@ -101,5 +101,54 @@ describe("self-weight load", () => {
     closeTo(weights.get(1)!, 78.5 * HEB300_AREA);
     assert.equal(weights.has(2), false);
     closeTo(weights.get(3)!, 25 * 0.0625);
+  });
+});
+
+describe("model weight", () => {
+  before(async () => {
+    await initSolver();
+  });
+
+  const weight = 78.5 * HEB300_AREA * 4 + 25 * 0.0625 * 4; // kN
+
+  test("is γ·A·L of every line, in kN and kg, and the self-weight reactions sum to it", () => {
+    const config = columns([]);
+    const w = getWeight(config);
+    closeTo(w.kN, weight);
+    closeTo(w.kg, weight * 100);
+    closeTo(w.length, 8);
+    assert.equal(w.lines, 2);
+    assert.deepEqual(w.placeholders, [2]);
+    assert.deepEqual(w.unknown, []);
+    closeTo(sumFz(config, "Dead"), w.kN);
+  });
+
+  test("an IPE 300 weighs 42.2 kg/m, as in the section tables", () => {
+    const w = getWeight({
+      points: [
+        [0, 0, 0],
+        [10, 0, 0],
+      ],
+      lines: [[1, 2]],
+      design: [{ name: "Beam", templateId: "steel-member", geometry: [1], params: { profile: "IPE 300", steelGrade: "S235" } }],
+    });
+    closeTo(w.kg / 10, 42.2, 0.05);
+    assert.deepEqual(w.placeholders, []);
+  });
+
+  test("leaves out the self-weight factor and counts without a self-weight load", () => {
+    const factored = columns([], {
+      loads: [{ name: "Self-weight", templateId: "self-weight", geometry: [], params: { factor: 1.1 }, loadCase: "Dead" }],
+    });
+    closeTo(getWeight(factored).kN, weight);
+    closeTo(getWeight(columns([], { loads: [] })).kN, weight);
+  });
+
+  test("names lines with an unknown section and leaves them out", () => {
+    const w = getWeight(
+      columns([{ name: "Unknown", templateId: "steel-member", geometry: [2], params: { profile: "XYZ 1", steelGrade: "S235" } }]),
+    );
+    assert.deepEqual(w.unknown, [2]);
+    closeTo(w.kN, 78.5 * HEB300_AREA * 4);
   });
 });

@@ -213,8 +213,8 @@ button, input, select, textarea { font: inherit; }
 .sv-review__note { margin: 0; color: var(--ink-muted); }
 .sv-review__note.is-warn { color: var(--status-warn); }
 .sv-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
-.sv-metric:disabled { cursor: default; }
-.sv-metric:not(:disabled):hover .sv-metric__label { color: var(--brand); }
+div.sv-metric { cursor: default; }
+button.sv-metric:hover .sv-metric__label { color: var(--brand); }
 .sv-metric__label { color: var(--ink-muted); }
 .sv-metric.is-ok .display { color: var(--status-ok); }
 .sv-metric.is-warn .display { color: var(--status-warn); }
