@@ -37,7 +37,7 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
 
 ## Rules
 
-- **Scope first:** read `<repo root>/SCOPE.md` before modeling. If the request hits anything in `.out-of-scope/`, follow its "When a request is out of scope" steps.
+- **Scope first:** read `<repo root>/SCOPE.md` before modeling. If the request hits anything under its "Already decided" section, follow its "When a request is out of scope" steps.
 - **Units & sign:** positions in **m**, forces in **kN** (generic section properties in MPa, cm², cm⁴). Gravity on `global-z` is negative (`w < 0`, `Fz < 0`).
 - **No invented loads:** add loads, load cases, or combinations only when the user or source specifies them. A model without loads still runs and returns zero results.
 - **Every line needs a design entry:**
