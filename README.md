@@ -33,3 +33,7 @@ flowchart TD
     classDef human fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
     style Legend fill:transparent,stroke:#94A3B8,stroke-dasharray:3 3,color:#64748B
 ```
+
+## Learn it
+
+Awatif is the tool behind *Become an Agentic Structural Engineer*, a cohort course for practising structural engineers: [awatif.co](https://awatif.co/).
