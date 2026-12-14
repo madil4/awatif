@@ -13,11 +13,14 @@ import {
   emptySel,
   entries,
   isOnPlane,
+  shallowEqual,
   token,
   type DiagramRange,
   type DrawSnapshot,
   type LayerContext,
+  type Look,
   type PlaneName,
+  type Restyle,
   type ResultOptions,
   type SelectionSets,
   type ViewerKind,
@@ -33,6 +36,43 @@ import { addLoads } from "./loads/getLoads";
 import { addPointResults } from "./pointResult/getPointResults";
 import { addLineResults } from "./lineResult/getLineResults";
 import { setupInteraction } from "./interaction/setupInteraction";
+
+// Layers in drawing order. Each is rebuilt only when what it draws changes; highlights restyle them.
+type LayerName = "grid" | "geometry" | "extrude" | "mesh" | "supports" | "releases" | "loads";
+const LAYERS: [LayerName, (ctx: LayerContext) => Restyle | void][] = [
+  ["grid", addGrid],
+  ["geometry", addGeometry],
+  ["extrude", addExtrude],
+  ["mesh", addMesh],
+  ["supports", addSupports],
+  ["releases", addReleases],
+  ["loads", addLoads],
+];
+
+// The layers drawn from each model field. Changing points, lines or polygons, or a field not
+// listed here, rebuilds every layer.
+const MODEL_LAYERS: Record<string, LayerName[]> = {
+  gridLines: ["grid"],
+  loads: ["loads"],
+  loadCases: ["loads"],
+  loadCombinations: ["loads"],
+  supports: ["supports"],
+  releases: ["releases"],
+  mesh: ["mesh"],
+  // Self-weight arrows weigh each line by its section
+  design: ["extrude", "loads"],
+  localAxes: ["extrude"],
+  imperfections: [],
+};
+
+const DISPLAY_LAYERS: Record<keyof ViewerState["display"], LayerName[]> = {
+  loads: ["loads"],
+  loadLabels: ["loads"],
+  supports: ["supports"],
+  gridLines: ["grid"],
+  mesh: ["mesh"],
+  extrude: ["extrude"],
+};
 
 export type ViewerOptions = {
   onSelect?: (id: string | null) => void;
@@ -90,6 +130,13 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
 
   const root = new THREE.Group();
   scene.add(root);
+  const layers = new Map(
+    LAYERS.map(([name, add]) => {
+      const group = new THREE.Group();
+      root.add(group);
+      return [name, { group, add, restyle: undefined as Restyle | undefined }];
+    }),
+  );
   const resultsGroup = new THREE.Group();
   scene.add(resultsGroup);
   const previewGroup = new THREE.Group();
@@ -159,8 +206,27 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     return (entry.loadCase || (state.model.loadCases || [])[0]) === sel;
   }
 
-  function rebuild(): void {
-    clearGroup(root, lineMaterials);
+  // Theme colours, read from CSS once per theme
+  const tokens = new Map<string, string>();
+  function color(name: string): THREE.Color {
+    if (!tokens.has(name)) tokens.set(name, token(name));
+    return new THREE.Color(tokens.get(name));
+  }
+
+  const deformedShown = () =>
+    !!(results && resultOptions.deformed && results.displacements && results.displacements.length);
+
+  // The highlight the layers are drawn with; restyle() compares the viewer state against it
+  let shown = {
+    sel: emptySel(),
+    selected: null as string | null,
+    hovered: null as string | null,
+    lineStart: null as number | null,
+  };
+  const look = (): Look => ({ sel: shown.sel, deformedShown: deformedShown() });
+
+  // Positions, extent, symbol size and plane ghosting, from the model and a point being dragged
+  function measure(): void {
     const mdl = state.model;
     const pts = new Map<number, THREE.Vector3>(
       entries<number[]>(mdl.points).map(([id, p]) => [id, new THREE.Vector3(p[0], p[1], p[2] || 0)]),
@@ -202,31 +268,61 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     }
 
     draw = { points: pts, lines, polygons, box: bbox, extent, s, ghost, loadArrows: [] };
-    const color = (n: string) => new THREE.Color(token(n));
-    renderer.setClearColor(color("viewport"));
-    const deformedShown = !!(results && resultOptions.deformed && results.displacements && results.displacements.length);
+  }
 
-    const ctx: LayerContext = {
-      root,
+  // Rebuild the named layers, then restyle the others if the highlight changed meanwhile
+  // (a model edit can change what a selected entry covers)
+  function build(names: LayerName[]): void {
+    if (!draw) return;
+    const ctx = {
       state,
       draw,
-      s,
+      s: draw.s,
       sel: selectedGeometry(),
-      deformedShown,
+      deformedShown: deformedShown(),
       color,
       lineMat,
       kindOf,
       loadVisible,
     };
+    names.forEach((name) => {
+      const layer = layers.get(name)!;
+      clearGroup(layer.group, lineMaterials);
+      if (name === "loads") draw!.loadArrows = [];
+      layer.restyle = layer.add({ ...ctx, root: layer.group }) || undefined;
+    });
+    restyle();
+    requestRender();
+  }
 
-    addGrid(ctx);
-    addGeometry(ctx);
-    addExtrude(ctx);
-    addMesh(ctx);
-    addSupports(ctx);
-    addReleases(ctx);
-    addLoads(ctx);
-    render();
+  // Measure the model and rebuild every layer
+  function rebuild(): void {
+    measure();
+    renderer.setClearColor(color("viewport"));
+    build(LAYERS.map(([name]) => name));
+  }
+
+  // Recolour only what a highlight change touched: selection, hover and the line being drawn from
+  function restyle(): void {
+    const next = { sel: selectedGeometry(), selected: state.selected, hovered: state.hovered, lineStart: state.lineStart };
+    const changed = new Set<string>();
+    KINDS.forEach((k) => {
+      next.sel[k].forEach((id) => shown.sel[k].has(id) || changed.add(`${k}-${id}`));
+      shown.sel[k].forEach((id) => next.sel[k].has(id) || changed.add(`${k}-${id}`));
+    });
+    if (next.selected !== shown.selected) [next.selected, shown.selected].forEach((id) => id && changed.add(id));
+    if (next.hovered !== shown.hovered) [next.hovered, shown.hovered].forEach((id) => id && changed.add(id));
+    if (next.lineStart !== shown.lineStart) {
+      [next.lineStart, shown.lineStart].forEach((id) => id !== null && changed.add(`point-${id}`));
+    }
+    shown = next;
+    if (changed.size) restyleLayers(changed);
+  }
+
+  function restyleLayers(ids: Set<string> | null): void {
+    const l = look();
+    layers.forEach((layer) => layer.restyle?.(ids, l));
+    requestRender();
   }
 
   function drawResults(): void {
@@ -234,10 +330,9 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     lastDeformationScale = 0;
     lastDiagram = null;
     if (!results || !draw) {
-      render();
+      requestRender();
       return;
     }
-    const color = (n: string) => new THREE.Color(token(n));
     lastDeformationScale = addPointResults({
       group: resultsGroup,
       results,
@@ -259,10 +354,11 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
         lineMat,
       });
     }
-    render();
+    requestRender();
   }
 
   function refresh(): void {
+    tokens.clear();
     rebuild();
     drawResults();
   }
@@ -369,6 +465,17 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     labels.render(scene, camera);
   }
 
+  // Draw once on the next frame, however many changes come before it
+  let renderQueued = false;
+  function requestRender(): void {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => {
+      renderQueued = false;
+      render();
+    });
+  }
+
   function resize(): void {
     const w = element.clientWidth || 1;
     const h = element.clientHeight || 1;
@@ -393,6 +500,7 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     selectedGeometry,
     lineMat,
     rebuild,
+    restyle,
     render,
     fit,
     callbacks: {
@@ -431,7 +539,7 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     select(id: string | null) {
       if (id !== state.selected) {
         state.selected = id || null;
-        rebuild();
+        restyle();
       }
     },
     setSelection(sel: Partial<Record<ViewerKind, number[]>> | null) {
@@ -442,46 +550,73 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
       );
       if (same) return;
       state.multi = next;
-      rebuild();
+      restyle();
     },
     setSelectionFilter(f: Partial<Record<ViewerKind, boolean>>) {
       state.filter = { ...state.filter, ...f };
     },
     setLoadSelection(name: string | null) {
+      if ((name || null) === state.loadSelection) return;
       state.loadSelection = name || null;
-      rebuild();
+      build(["loads"]);
     },
+    // Rebuild only the layers drawn from the model fields that changed (the app replaces a
+    // field when it edits it); new positions rebuild everything
     setModel(next: any) {
+      const prev = state.model;
+      const dragged = !!state.dragPoint;
       state.model = next;
       state.dragPoint = null;
-      refresh();
+      const changed = [...new Set([...Object.keys(prev), ...Object.keys(next)])].filter((f) => prev[f] !== next[f]);
+      if (dragged || changed.some((f) => !MODEL_LAYERS[f])) {
+        rebuild();
+        drawResults();
+      } else {
+        build([...new Set(changed.flatMap((f) => MODEL_LAYERS[f]))]);
+      }
     },
     setMode(mode: "view" | "assign" | "edit", opts: { kind?: ViewerKind } = {}) {
       state.mode = mode || "view";
       if (opts.kind) state.assignKind = opts.kind;
+      const dragged = !!state.dragPoint;
       state.lineStart = null;
       state.dragPoint = null;
       interaction.hideBox();
       clearGroup(previewGroup, lineMaterials);
       renderer.domElement.style.cursor = state.mode === "edit" ? "crosshair" : "default";
-      rebuild();
+      if (dragged) rebuild();
+      else restyle();
+      requestRender();
     },
     setView,
     getView() {
       return state.view ? { ...state.view } : null;
     },
+    // Redraw the results only; the model layers just restyle when the deformed shape turns on or off
     setResults(next: any, opts?: Partial<ResultOptions>) {
+      const nextOptions = opts ? { ...resultOptions, ...opts } : resultOptions;
+      if (shallowEqual(next || null, results) && shallowEqual(nextOptions, resultOptions)) return;
+      const wasDeformed = deformedShown();
       results = next || null;
-      if (opts) resultOptions = { ...resultOptions, ...opts };
-      refresh();
+      resultOptions = nextOptions;
+      if (deformedShown() !== wasDeformed) restyleLayers(null);
+      drawResults();
     },
     setLineStatus(status: Map<number, string> | null) {
-      state.lineStatus = status && status.size ? status : null;
-      rebuild();
+      const next = status && status.size ? status : null;
+      const changed = new Set<string>();
+      [next, state.lineStatus].forEach((m) =>
+        m?.forEach((_, id) => next?.get(id) !== state.lineStatus?.get(id) && changed.add(`line-${id}`)),
+      );
+      state.lineStatus = next;
+      if (changed.size) restyleLayers(changed);
     },
     setDisplay(opts: Partial<ViewerState["display"]>) {
-      state.display = { ...state.display, ...opts };
-      rebuild();
+      const prev = state.display;
+      state.display = { ...prev, ...opts };
+      const keys = Object.keys(DISPLAY_LAYERS) as (keyof ViewerState["display"])[];
+      const dirty = keys.filter((k) => prev[k] !== state.display[k]).flatMap((k) => DISPLAY_LAYERS[k]);
+      if (dirty.length) build([...new Set(dirty)]);
     },
     setWorkPlane(plane: PlaneName, offset = 0) {
       state.workPlane = plane || "XZ";

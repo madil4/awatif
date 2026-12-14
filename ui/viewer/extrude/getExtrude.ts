@@ -1,15 +1,15 @@
 // 3D extruded cross-sections for design templates that define `getSection` (e.g. steel-member I/H profiles).
 import * as THREE from "three";
 import { ComponentsType, templates } from "../../../components";
-import { STATUS_TOKEN, maybeFade, solverAxes, type LayerContext } from "../common";
+import { GHOST, STATUS_TOKEN, eachChanged, maybeFade, solverAxes, type LayerContext, type Restyle } from "../common";
 
 const STEEL_FILL = 0x7e9bb0;
 const STEEL_EDGE = 0x3f5363;
 
-export function addExtrude(ctx: LayerContext): void {
+export function addExtrude(ctx: LayerContext): Restyle | void {
   if (!ctx.state.display.extrude) return;
 
-  const { root, state, draw, sel, color } = ctx;
+  const { root, state, draw, sel, deformedShown, color } = ctx;
   const designTemplates = templates.get(ComponentsType.DESIGN);
   const designEntries: any[] = state.model.design || [];
   if (!designEntries.length || !designTemplates) return;
@@ -23,7 +23,8 @@ export function addExtrude(ctx: LayerContext): void {
   }
 
   const group = new THREE.Group();
-  const selColor = color("elem-selected");
+  // Each line's section materials, recoloured by restyle
+  const sections = new Map<number, { fill: THREE.MeshStandardMaterial; edge: THREE.LineBasicMaterial; faded: boolean }[]>();
 
   for (const entry of designEntries) {
     const template = designTemplates.get(entry.templateId);
@@ -46,16 +47,10 @@ export function addExtrude(ctx: LayerContext): void {
       if (length < 1e-9) continue;
 
       const geo = new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false });
-      const isSelected = sel.line.has(lineId);
-      const status = state.lineStatus?.get(lineId);
-      const fill = isSelected ? selColor : status ? color(STATUS_TOKEN[status]) : STEEL_FILL;
-
       const fillMat = new THREE.MeshStandardMaterial({
-        color: fill,
         roughness: 0.55,
         metalness: 0.25,
         transparent: true,
-        opacity: isSelected ? 0.9 : 0.82,
         side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: 1,
@@ -64,7 +59,7 @@ export function addExtrude(ctx: LayerContext): void {
       const mesh = new THREE.Mesh(geo, fillMat);
 
       const edges = new THREE.EdgesGeometry(geo, 15);
-      const edgeMat = new THREE.LineBasicMaterial({ color: isSelected || status ? fill : STEEL_EDGE });
+      const edgeMat = new THREE.LineBasicMaterial();
       const edgeLines = new THREE.LineSegments(edges, edgeMat);
 
       const sectionGroup = new THREE.Group();
@@ -81,9 +76,27 @@ export function addExtrude(ctx: LayerContext): void {
       );
       sectionGroup.setRotationFromMatrix(basis);
 
-      group.add(maybeFade(sectionGroup, draw.ghost.line.has(lineId)));
+      const faded = draw.ghost.line.has(lineId);
+      group.add(maybeFade(sectionGroup, faded));
+      sections.set(lineId, [...(sections.get(lineId) ?? []), { fill: fillMat, edge: edgeMat, faded }]);
     }
   }
 
-  if (group.children.length) root.add(group);
+  if (!group.children.length) return;
+  root.add(group);
+
+  const restyle: Restyle = (ids, look) =>
+    eachChanged(ids, "line", sections, (list, lineId) => {
+      const isSelected = look.sel.line.has(lineId);
+      const status = state.lineStatus?.get(lineId);
+      const fill = isSelected ? color("elem-selected") : status ? color(STATUS_TOKEN[status]) : new THREE.Color(STEEL_FILL);
+      list.forEach(({ fill: fillMat, edge, faded }) => {
+        fillMat.color.copy(fill);
+        fillMat.opacity = (isSelected ? 0.9 : 0.82) * (faded ? GHOST : 1);
+        edge.color.copy(isSelected || status ? fill : new THREE.Color(STEEL_EDGE));
+      });
+    });
+
+  restyle(null, { sel, deformedShown });
+  return restyle;
 }

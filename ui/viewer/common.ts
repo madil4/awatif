@@ -89,6 +89,38 @@ export type LayerContext = {
   loadVisible: (entry: any) => boolean;
 };
 
+// How highlights are drawn: the highlighted geometry and whether the deformed shape is on
+export type Look = { sel: SelectionSets; deformedShown: boolean };
+
+// A layer's restyle: recolour its objects after a highlight (selection, hover, line start) or a
+// line status changed, without rebuilding them. `ids` names what changed ("line-3", "point-7",
+// "loads-0"); null restyles every object. Hover and line start are read from the viewer state.
+export type Restyle = (ids: Set<string> | null, look: Look) => void;
+
+// Run `fn` on the objects of one kind whose id is in `ids`, or on all of them when `ids` is null
+export function eachChanged<T>(
+  ids: Set<string> | null,
+  kind: string,
+  objects: Map<number, T>,
+  fn: (object: T, id: number) => void,
+): void {
+  if (!ids) return objects.forEach(fn);
+  const prefix = kind + "-";
+  ids.forEach((key) => {
+    if (!key.startsWith(prefix)) return;
+    const id = Number(key.slice(prefix.length));
+    const object = objects.get(id);
+    if (object !== undefined) fn(object, id);
+  });
+}
+
+export function shallowEqual(a: Record<string, any> | null, b: Record<string, any> | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+}
+
 export function entries<T = any>(ided: any): [number, T][] {
   if (!ided) return [];
   if (ided instanceof Map) return [...ided.entries()];
@@ -150,14 +182,17 @@ export function isOnPlane(
   return Math.abs(v[a] - view.offset) <= planeTol(extent);
 }
 
+export function fadeMaterial<M extends THREE.Material>(m: M): M {
+  m.transparent = true;
+  m.opacity = (m.opacity ?? 1) * GHOST;
+  m.depthWrite = false;
+  return m;
+}
+
 export function fade<T extends THREE.Object3D>(obj: T): T {
   obj.traverse((o: any) => {
     if (!o.material) return;
-    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m: any) => {
-      m.transparent = true;
-      m.opacity = (m.opacity ?? 1) * GHOST;
-      m.depthWrite = false;
-    });
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(fadeMaterial);
   });
   if ((obj as any).isCSS2DObject) (obj as unknown as CSS2DObject).element.style.opacity = String(GHOST);
   return obj;

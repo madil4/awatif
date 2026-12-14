@@ -7,6 +7,7 @@
 - The skill adds self-weight to every model, in its own `Self-weight` load case, unless the user says to leave it out; it stays the only load the agent adds unasked.
 - Marked Awatif as beta: a notice in the README, a Beta badge in the app header, and a closing line in the agent's report saying a qualified engineer must check the results. The license adds an engineering-responsibility clause and the full no-warranty wording.
 - The app runs analysis and design in a Web Worker, so it stays responsive while a model solves; the header shows "Running" for solves that take a while. Selecting members or switching loads no longer re-solves the model twice or re-saves `model.live.json`.
+- The 3D viewer rebuilds only the layers a change touches (loads, supports, results, …) and recolours objects for selection and hover instead of redrawing the scene. On the 858-point industrial hall, clicking, hovering and switching loads no longer freeze the page.
 
 ## 4.0.0 - 2026-12-01
 

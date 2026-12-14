@@ -36,6 +36,7 @@ export function setupInteraction({
   selectedGeometry,
   lineMat,
   rebuild,
+  restyle,
   render,
   fit,
   callbacks,
@@ -50,7 +51,10 @@ export function setupInteraction({
   getDraw: () => DrawSnapshot | null;
   selectedGeometry: () => SelectionSets;
   lineMat: (c: THREE.Color, w: number, dashed?: boolean) => LineMaterial;
+  // Rebuild every layer: for a point being dragged
   rebuild: () => void;
+  // Recolour what the selection, hover or line start changed
+  restyle: () => void;
   render: () => void;
   fit: () => void;
   callbacks: {
@@ -383,7 +387,7 @@ export function setupInteraction({
       state.mode === "edit" ? (id && id.startsWith("point-") ? "move" : "crosshair") : id ? "pointer" : "default";
     if (id !== state.hovered) {
       state.hovered = id;
-      rebuild();
+      restyle();
       callbacks.onHover(id);
     }
     showTip(id, ev);
@@ -412,7 +416,7 @@ export function setupInteraction({
         if (state.lineStart !== null) {
           state.lineStart = null;
           drawPreview(null);
-          rebuild();
+          restyle();
           return;
         }
         const pid = pickPoint(ev);
@@ -457,7 +461,7 @@ export function setupInteraction({
         state.lineStart = null;
         drawPreview(null);
         if (pid === from) {
-          rebuild();
+          restyle();
           return;
         }
         if (pid !== null) {
@@ -466,12 +470,12 @@ export function setupInteraction({
         }
         const hit = planeHit(ev);
         if (hit) callbacks.onEdit({ type: "add-line", from, xyz: snap(hit) });
-        else rebuild();
+        else restyle();
         return;
       }
       if (pid !== null) {
         state.lineStart = pid;
-        rebuild();
+        restyle();
         callbacks.onSelect(`point-${pid}`);
         return;
       }
@@ -493,7 +497,7 @@ export function setupInteraction({
             boxSelect(r, k, m.rect).forEach((id) => (add ? state.multi[k].add(id) : state.multi[k].delete(id)));
           }
         });
-        rebuild();
+        restyle();
         callbacks.onSelectionChange(multiOut());
         return;
       }
@@ -512,14 +516,14 @@ export function setupInteraction({
       if (set.has(gid)) set.delete(gid);
       else set.add(gid);
       state.selected = null;
-      rebuild();
+      restyle();
       callbacks.onSelectionChange(multiOut());
       return;
     }
     const id = pick(ev);
     state.selected = id;
     state.multi = emptySel();
-    rebuild();
+    restyle();
     callbacks.onSelect(id);
   };
 
@@ -527,7 +531,7 @@ export function setupInteraction({
     tip.style.display = "none";
     if (state.hovered) {
       state.hovered = null;
-      rebuild();
+      restyle();
       callbacks.onHover(null);
     }
   };
@@ -541,13 +545,13 @@ export function setupInteraction({
     if (state.mode === "edit" && state.lineStart !== null) {
       state.lineStart = null;
       drawPreview(null);
-      rebuild();
+      restyle();
     } else if (state.mode === "assign") {
       callbacks.onModeExit();
     } else if (state.mode === "view" && (state.selected || KINDS.some((k) => state.multi[k].size))) {
       state.selected = null;
       state.multi = emptySel();
-      rebuild();
+      restyle();
       callbacks.onSelectionChange(multiOut());
       callbacks.onSelect(null);
     }
