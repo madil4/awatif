@@ -99,7 +99,7 @@ const COMPONENT_FIELD_LABELS: [string, string][] = [
   ["localAxes", "Local axes"],
   ["imperfections", "Imperfections"],
   ["mesh", "Mesh"],
-  ["design", "Design"],
+  ["design", "Sections"],
 ];
 
 export type TreeNode = {

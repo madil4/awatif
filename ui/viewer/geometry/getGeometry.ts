@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
-import { maybeFade, type LayerContext } from "../common";
+import { STATUS_TOKEN, maybeFade, type LayerContext } from "../common";
 
 export function addGeometry({ root, state, draw, s, sel, deformedShown, color, lineMat }: LayerContext): void {
   const { points: pts, lines, polygons, ghost } = draw;
@@ -30,16 +30,15 @@ export function addGeometry({ root, state, draw, s, sel, deformedShown, color, l
     root.add(maybeFade(new Line2(lg, lineMat(c, on ? 3 : 1.5)), faded));
   });
 
-  // Lines: solid, heaviest; dashed in elem-undeformed under a deformed shape
+  // Lines: solid, heaviest; dashed in elem-undeformed under a deformed shape; coloured by utilization when set
   lines.forEach(([a, b], id) => {
     const on = sel.line.has(id);
     const hov = state.hovered === `line-${id}`;
     const g = new LineGeometry().setPositions([...a.toArray(), ...b.toArray()]);
-    const base = deformedShown ? "elem-undeformed" : "elem-line";
-    const line = new Line2(
-      g,
-      lineMat(color(on ? "elem-selected" : hov ? "elem-hover" : base), on ? 5 : deformedShown ? 1.5 : 3, deformedShown && !on && !hov),
-    );
+    const status = state.lineStatus?.get(id);
+    const base = deformedShown ? "elem-undeformed" : status ? STATUS_TOKEN[status] : "elem-line";
+    const width = on ? 5 : deformedShown ? 1.5 : status ? 5 : 3;
+    const line = new Line2(g, lineMat(color(on ? "elem-selected" : hov ? "elem-hover" : base), width, deformedShown && !on && !hov));
     if (deformedShown) line.computeLineDistances();
     root.add(maybeFade(line, ghost.line.has(id)));
   });

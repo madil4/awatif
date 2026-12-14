@@ -1,4 +1,6 @@
-// 6-region resizable, collapsible layout shell (AppShell).
+// Layout shell: a slim header, then the Model card (inputs), the 3D view with the tables under it,
+// and the Results card (outputs).
+// The side cards and the tables can be resized and folded.
 // Mounts each region's HTMLElement once so the WebGL viewport never remounts.
 import van from "vanjs-core";
 import { html, render } from "lit-html";
@@ -64,27 +66,17 @@ export function getLayout({
   left,
   right,
   bottom,
-  statusbar,
   viewport,
-  topLeft,
-  topRight,
-  bottomLeft,
+  overlays,
 }: {
   state: AppState;
   toolbar: HTMLElement;
-  left: HTMLElement | HTMLElement[];
-  right: HTMLElement | HTMLElement[];
+  left: HTMLElement;
+  right: HTMLElement;
   bottom: HTMLElement;
-  statusbar: HTMLElement;
   viewport: HTMLElement;
-  topLeft?: HTMLElement;
-  topRight?: HTMLElement;
-  bottomLeft?: HTMLElement;
+  overlays: Partial<Record<"tl" | "tr" | "bl" | "br" | "bc", HTMLElement>>;
 }): HTMLElement {
-  const append = (parent: HTMLElement, child: HTMLElement | HTMLElement[]) => {
-    if (Array.isArray(child)) child.forEach((c) => parent.appendChild(c));
-    else parent.appendChild(child);
-  };
   const shell = document.createElement("div");
   shell.className = "sv-shell";
 
@@ -95,21 +87,26 @@ export function getLayout({
   const main = document.createElement("div");
   main.className = "sv-shell__main";
 
-  // Left sidebar
-  const leftAside = document.createElement("aside");
-  leftAside.className = "sv-shell__side sv-shell__side--left";
-  leftAside.setAttribute("aria-label", "Model tree");
-  const leftBody = document.createElement("div");
-  leftBody.className = "sv-shell__sidebody";
-  append(leftBody, left);
-  const leftRail = makeRail("left", "Model tree", () => state.setCollapsed("left", false));
-  const leftResizer = makeResizer("right", "x", 1, 200, (px) => state.setSize("left", px));
-  leftAside.append(leftRail, leftBody, leftResizer);
+  // A side card: its body, the rail shown when folded, and the drag handle on its inner edge
+  const side = (region: "left" | "right", label: string, body: HTMLElement) => {
+    const aside = document.createElement("aside");
+    aside.className = `sv-shell__side sv-shell__side--${region}`;
+    aside.setAttribute("aria-label", label);
+    const inner = document.createElement("div");
+    inner.className = "sv-shell__sidebody";
+    inner.appendChild(body);
+    const rail = makeRail(region, label, () => state.setCollapsed(region, false));
+    const resizer =
+      region === "left"
+        ? makeResizer("right", "x", 1, 220, (px) => state.setSize("left", px))
+        : makeResizer("left", "x", -1, 260, (px) => state.setSize("right", px));
+    aside.append(rail, inner, resizer);
+    return { aside, inner, rail, resizer };
+  };
+  const L = side("left", "Model", left);
+  const R = side("right", "Results", right);
 
-  // Center: viewport + bottom drawer
-  const center = document.createElement("div");
-  center.className = "sv-shell__center";
-
+  // Centre: the 3D view only, with its floating controls
   const vp = document.createElement("main");
   vp.className = "sv-viewport";
   vp.setAttribute("aria-label", "Model view");
@@ -117,65 +114,42 @@ export function getLayout({
   vpContent.className = "sv-viewport__content";
   vpContent.appendChild(viewport);
   vp.appendChild(vpContent);
-
-  const addSlot = (pos: "tl" | "tr" | "bl", el?: HTMLElement) => {
-    if (!el) return;
+  for (const [pos, el] of Object.entries(overlays)) {
+    if (!el) continue;
     const slot = document.createElement("div");
     slot.className = `sv-viewport__slot sv-viewport__slot--${pos}`;
     slot.appendChild(el);
     vp.appendChild(slot);
-  };
-  addSlot("tl", topLeft);
-  addSlot("tr", topRight);
-  addSlot("bl", bottomLeft);
+  }
 
+  // Under the 3D view: the result tables, resizable and foldable
   const bottomSec = document.createElement("section");
   bottomSec.className = "sv-shell__bottom";
-  bottomSec.setAttribute("aria-label", "Results");
-  const bottomRail = makeRail("bottom", "Results", () => state.setCollapsed("bottom", false));
+  bottomSec.setAttribute("aria-label", "Tables");
+  const bottomRail = makeRail("bottom", "Tables", () => state.setCollapsed("bottom", false));
   const bottomResizer = makeResizer("top", "y", -1, 80, (px) => state.setSize("bottom", px));
   const bottomWrap = document.createElement("div");
   bottomWrap.style.cssText = "display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden";
   bottomWrap.appendChild(bottom);
   bottomSec.append(bottomRail, bottomResizer, bottomWrap);
-
+  const center = document.createElement("div");
+  center.className = "sv-shell__center";
   center.append(vp, bottomSec);
 
-  // Right sidebar
-  const rightAside = document.createElement("aside");
-  rightAside.className = "sv-shell__side sv-shell__side--right";
-  rightAside.setAttribute("aria-label", "Inspector");
-  const rightBody = document.createElement("div");
-  rightBody.className = "sv-shell__sidebody";
-  append(rightBody, right);
-  const rightRail = makeRail("right", "Inspector", () => state.setCollapsed("right", false));
-  const rightResizer = makeResizer("left", "x", -1, 200, (px) => state.setSize("right", px));
-  rightAside.append(rightRail, rightBody, rightResizer);
+  main.append(L.aside, center, R.aside);
+  shell.append(header, main);
 
-  main.append(leftAside, center, rightAside);
-
-  const footer = document.createElement("footer");
-  footer.className = "sv-shell__status caption";
-  footer.appendChild(statusbar);
-
-  shell.append(header, main, footer);
-
-  // Reactively sync collapse states and custom dimensions
+  // Reactively sync collapse states and custom widths
   van.derive(() => {
     const { collapsed, sizes } = state.layout.val;
-
-    leftAside.classList.toggle("is-collapsed", collapsed.left);
-    leftAside.style.width = collapsed.left ? "" : sizes.left ? `${sizes.left}px` : "var(--layout-left)";
-    leftRail.style.display = collapsed.left ? "" : "none";
-    leftBody.style.display = collapsed.left ? "none" : "";
-    leftResizer.style.display = collapsed.left ? "none" : "";
-
-    rightAside.classList.toggle("is-collapsed", collapsed.right);
-    rightAside.style.width = collapsed.right ? "" : sizes.right ? `${sizes.right}px` : "var(--layout-right)";
-    rightRail.style.display = collapsed.right ? "" : "none";
-    rightBody.style.display = collapsed.right ? "none" : "";
-    rightResizer.style.display = collapsed.right ? "none" : "";
-
+    for (const [region, s] of [["left", L], ["right", R]] as const) {
+      const folded = collapsed[region];
+      s.aside.classList.toggle("is-collapsed", folded);
+      s.aside.style.width = folded ? "" : sizes[region] ? `${sizes[region]}px` : `var(--layout-${region})`;
+      s.rail.style.display = folded ? "" : "none";
+      s.inner.style.display = folded ? "none" : "";
+      s.resizer.style.display = folded ? "none" : "";
+    }
     bottomSec.classList.toggle("is-collapsed", collapsed.bottom);
     bottomSec.style.height = collapsed.bottom ? "" : sizes.bottom ? `${sizes.bottom}px` : "var(--layout-bottom)";
     bottomRail.style.display = collapsed.bottom ? "" : "none";

@@ -1,4 +1,4 @@
-// Keyboard shortcuts: Ctrl/Cmd+Z undoes, M toggles maximise (outside form inputs).
+// Keyboard shortcuts: Ctrl/Cmd+Z undoes, M hides or shows the side cards and the tables (outside form inputs).
 import type { AppState } from "../state";
 
 export function setupUndo(state: AppState): () => void {

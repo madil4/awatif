@@ -44,8 +44,9 @@ const APP_ENTRY = "/ui/main.ts";
 const CONFIG = "virtual:awatif-app-config";
 
 const html = `<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
   <head>
+    <script>document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Awatif</title>

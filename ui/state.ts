@@ -143,6 +143,7 @@ export type DisplayState = {
   diagram: string;
   diagramScale: number;
   diagramLabels: boolean;
+  utilization: boolean;
 };
 
 export type AppState = ReturnType<typeof createAppState>;
@@ -188,7 +189,11 @@ export function createAppState(config: any, modelName: string) {
     return { ...res, designs };
   }
 
-  const initialResults = solveOnce(initialModel);
+  // Open on the first combination, which is what members are checked against, unless the model names a load
+  const initialLoad = config.display?.activeLoadCase ?? initialModel.loadCombinations[0]?.name;
+  const initialResults = solveOnce(initialModel, initialLoad);
+  // With code checks, open on utilization colours with the loads hidden
+  const hasChecks = [...(initialResults.designs?.values() ?? [])].some((d: any) => typeof d?.utilization === "number");
 
   // Reactive states
   const model: State<any> = van.state(initialModel);
@@ -200,12 +205,13 @@ export function createAppState(config: any, modelName: string) {
   const hoverId: State<string | null> = van.state(null);
   const mode: State<ModeState> = van.state({ mode: "view", entry: null });
   const activeLoad: State<string | null> = van.state(initialResults.activeLoad);
-  const tab: State<string> = van.state("reactions");
+  const tab: State<string> = van.state(initialResults.designs?.size ? "design" : "reactions");
   const display: State<DisplayState> = van.state({
     extrude: config.display?.extrude ?? true,
-    deformed: true,
+    deformed: false,
+    utilization: hasChecks,
     reactions: true,
-    loads: true,
+    loads: !hasChecks,
     loadLabels: true,
     scale: 1,
     diagram: "",
@@ -219,7 +225,7 @@ export function createAppState(config: any, modelName: string) {
   const inspectorRev: State<number> = van.state(0);
   const historyLen: State<number> = van.state(0);
 
-  // Assign panel form states
+  // The load form of the multi-selection
   const loadForm: State<Record<string, string>> = van.state({
     type: "point-load",
     loadCase: "",
@@ -231,14 +237,6 @@ export function createAppState(config: any, modelName: string) {
     Mz: "0",
     w: "-10",
     direction: "global-z",
-  });
-  const supportType: State<string> = van.state("fixed");
-  const releaseType: State<string> = van.state("both-ends");
-  const section: State<string> = van.state("");
-  const other: State<{ field: string; templateId: string; params: Record<string, any> }> = van.state({
-    field: "mesh",
-    templateId: "",
-    params: {},
   });
 
   const summary = van.derive(() => summarize(results.val, model.val));
@@ -369,7 +367,7 @@ export function createAppState(config: any, modelName: string) {
   const setGroup = (name: string, value: boolean) => {
     layout.val = { ...layout.val, groups: { ...layout.val.groups, [name]: value } };
   };
-  const groupOpen = (name: string) => layout.val.groups[name] !== false;
+  const groupOpen = (name: string, fallback = true) => layout.val.groups[name] ?? fallback;
   const isMaximised = () => {
     const c = layout.val.collapsed;
     return c.left && c.right && c.bottom;
@@ -682,10 +680,6 @@ export function createAppState(config: any, modelName: string) {
     inspectorRev,
     historyLen,
     loadForm,
-    supportType,
-    releaseType,
-    section,
-    other,
     // viewer hook
     setViewer,
     getViewerInstance,
@@ -774,7 +768,6 @@ export function createAppState(config: any, modelName: string) {
           ],
         };
         index = next.design.length - 1;
-        section.val = String(index);
       } else {
         index = Number(sectionValue);
       }

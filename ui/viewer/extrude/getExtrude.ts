@@ -1,7 +1,7 @@
 // 3D extruded cross-sections for design templates that define `getSection` (e.g. steel-member I/H profiles).
 import * as THREE from "three";
 import { ComponentsType, templates } from "../../../components";
-import { maybeFade, solverAxes, type LayerContext } from "../common";
+import { STATUS_TOKEN, maybeFade, solverAxes, type LayerContext } from "../common";
 
 const STEEL_FILL = 0x7e9bb0;
 const STEEL_EDGE = 0x3f5363;
@@ -47,9 +47,11 @@ export function addExtrude(ctx: LayerContext): void {
 
       const geo = new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false });
       const isSelected = sel.line.has(lineId);
+      const status = state.lineStatus?.get(lineId);
+      const fill = isSelected ? selColor : status ? color(STATUS_TOKEN[status]) : STEEL_FILL;
 
       const fillMat = new THREE.MeshStandardMaterial({
-        color: isSelected ? selColor : STEEL_FILL,
+        color: fill,
         roughness: 0.55,
         metalness: 0.25,
         transparent: true,
@@ -62,7 +64,7 @@ export function addExtrude(ctx: LayerContext): void {
       const mesh = new THREE.Mesh(geo, fillMat);
 
       const edges = new THREE.EdgesGeometry(geo, 15);
-      const edgeMat = new THREE.LineBasicMaterial({ color: isSelected ? selColor : STEEL_EDGE });
+      const edgeMat = new THREE.LineBasicMaterial({ color: isSelected || status ? fill : STEEL_EDGE });
       const edgeLines = new THREE.LineSegments(edges, edgeMat);
 
       const sectionGroup = new THREE.Group();

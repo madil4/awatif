@@ -1,10 +1,15 @@
-// Top toolbar: logo, model title, load selector, view/edit modes, undo, fit, region toggles, theme.
+// Header: logo, model name, the load being viewed, analysis status when it is not fine, and Undo.
 import van from "vanjs-core";
-import { html, render } from "lit-html";
-import logoUrl from "../styles/logo.svg?url";
-import { button, select } from "../controls";
+import { html, nothing, render } from "lit-html";
+import { button, select, statusBadge } from "../controls";
 import { loadSelectionOptions } from "../uiData";
 import type { AppState } from "../state";
+
+// The Awatif mark (website logo.svg), drawn in the brand colour so it follows the theme
+const LOGO_PATHS = [
+  "M2,29.14l9.86-16.87c1.86,3.34,4.56,7.62,3.34,11.57a7.61,7.61,0,0,1-2.61,3.68,7.78,7.78,0,0,1-5,1.61c-1.48,0-3,0-4.47,0A4.5,4.5,0,0,0,2,29.14Z",
+  "M12.86,10.43l5.71-10L35.12,29.14H31a13.92,13.92,0,0,1-8.44-3.54,18.23,18.23,0,0,1-3.44-4.5c-.55-.92-1.08-1.85-1.61-2.79-1.25-2.21-2.56-4.39-3.85-6.58Z",
+];
 
 export function getToolbar(state: AppState): HTMLElement {
   const el = document.createElement("div");
@@ -13,96 +18,36 @@ export function getToolbar(state: AppState): HTMLElement {
   van.derive(() => {
     const model = state.model.val;
     const activeLoad = state.activeLoad.val;
-    const mode = state.mode.val;
-    const layout = state.layout.val;
     const hasHistory = state.historyLen.val > 0;
-    const editing = mode.mode === "edit";
-    const maximised = layout.collapsed.left && layout.collapsed.right && layout.collapsed.bottom;
+    const status = state.results.val.status ?? ({} as any);
+    const failed = !!state.engineError.val || !status.success;
     const loadOptions = [{ value: "", label: "All loads" }, ...loadSelectionOptions(model)];
 
     render(
       html`
-        <img src=${logoUrl} alt="" style="height:var(--space-5);width:auto" />
-        <span class="h3" style="white-space:nowrap">${state.modelName}</span>
+        <svg viewBox="0 -3 35 35" aria-hidden="true" style="width:22px;height:22px;flex:none;fill:var(--brand)">
+          <path d=${LOGO_PATHS[0]}></path>
+          <path d=${LOGO_PATHS[1]}></path>
+        </svg>
+        <span class="h3 sv-wordmark">Awatif</span>
         <span class="sv-toolbar__sep"></span>
-        <span class="ui" style="white-space:nowrap">Linear static</span>
+        <span class="h3 sv-product">${state.modelName}</span>
         ${select({
-          ariaLabel: "Load selection",
+          ariaLabel: "Load case or combination",
+          className: "sv-select--chip",
           options: loadOptions,
           value: activeLoad ?? "",
           onChange: (v) => state.chooseLoad(v),
         })}
-        <span class="sv-toolbar__sep"></span>
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          pressed: !editing,
-          onClick: () => (state.mode.val = { mode: "view", entry: null }),
-          content: "Select",
-        })}
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          pressed: editing,
-          onClick: () => (state.mode.val = { mode: editing ? "view" : "edit", entry: null }),
-          content: "Edit geometry",
-        })}
+        ${status.loading ? statusBadge("info", "Running") : failed ? statusBadge("fail", "Analysis failed") : nothing}
         <span class="sv-toolbar__spacer"></span>
         ${button({
           size: "sm",
           variant: "ghost",
           disabled: !hasHistory,
+          title: "Undo (Ctrl+Z)",
           onClick: () => state.undo(),
           content: "Undo",
-        })}
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          onClick: () => state.getViewerInstance()?.fit(),
-          content: "Fit view",
-        })}
-        <span class="sv-toolbar__sep"></span>
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          pressed: !layout.collapsed.left,
-          title: "Show or hide the model tree",
-          onClick: () => state.setCollapsed("left", !layout.collapsed.left),
-          content: "Tree",
-        })}
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          pressed: !layout.collapsed.bottom,
-          title: "Show or hide the results",
-          onClick: () => state.setCollapsed("bottom", !layout.collapsed.bottom),
-          content: "Results",
-        })}
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          pressed: !layout.collapsed.right,
-          title: "Show or hide the assign panel and inspector",
-          onClick: () => state.setCollapsed("right", !layout.collapsed.right),
-          content: "Inspector",
-        })}
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          pressed: maximised,
-          title: "Hide every panel (M)",
-          onClick: () => state.toggleMaximise(),
-          content: maximised ? "Restore" : "Maximise",
-        })}
-        <span class="sv-toolbar__sep"></span>
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          onClick: () => {
-            const r = document.documentElement;
-            r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
-          },
-          content: "Theme",
         })}
       `,
       el,

@@ -111,6 +111,7 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     workPlane: options.workPlane || "XZ",
     workPlaneOffset: options.workPlaneOffset || 0,
     snap: options.snap === undefined ? 0.1 : options.snap,
+    lineStatus: null,
   };
 
   let results: any = null;
@@ -469,6 +470,10 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
       results = next || null;
       if (opts) resultOptions = { ...resultOptions, ...opts };
       refresh();
+    },
+    setLineStatus(status: Map<number, string> | null) {
+      state.lineStatus = status && status.size ? status : null;
+      rebuild();
     },
     setDisplay(opts: Partial<ViewerState["display"]>) {
       state.display = { ...state.display, ...opts };

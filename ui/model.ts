@@ -20,7 +20,7 @@ export const FIELD_LABELS = {
   localAxes: "Local axes",
   imperfections: "Imperfections",
   mesh: "Mesh",
-  design: "Design",
+  design: "Sections",
 };
 
 // The exported AppConfig: `--export <name>`, the default export, or the only config

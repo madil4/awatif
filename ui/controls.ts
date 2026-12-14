@@ -218,36 +218,6 @@ export function tabs(opts: {
   </div>`;
 }
 
-export function panel(opts: {
-  title: string;
-  collapsible?: boolean;
-  open?: boolean;
-  flush?: boolean;
-  actions?: unknown;
-  className?: string;
-  onToggle?: (open: boolean) => void;
-  body: unknown;
-}): TemplateResult {
-  const isOpen = opts.collapsible ? opts.open !== false : true;
-  return html`<section class=${cx("sv-panel", opts.flush && "sv-panel--flush", !isOpen && "is-collapsed", opts.className)}>
-    <header class="sv-panel__head">
-      ${opts.collapsible
-        ? html`<button
-            type="button"
-            class="sv-panel__toggle"
-            aria-expanded=${String(isOpen)}
-            @click=${() => opts.onToggle?.(!isOpen)}
-          >
-            ${chevronOpen(isOpen)}
-            <span class="overline sv-caps">${opts.title}</span>
-          </button>`
-        : html`<h2 class="sv-panel__title overline sv-caps">${opts.title}</h2>`}
-      ${opts.actions ? html`<div class="sv-panel__actions">${opts.actions}</div>` : nothing}
-    </header>
-    ${isOpen ? html`<div class="sv-panel__body">${opts.body}</div>` : nothing}
-  </section>`;
-}
-
 export function row(opts: { label: string; unit?: string; content: unknown }): TemplateResult {
   return html`<div class="sv-props__row">
     <span class="ui sv-props__label">${opts.label}</span>
@@ -258,40 +228,12 @@ export function row(opts: { label: string; unit?: string; content: unknown }): T
   </div>`;
 }
 
-export function section(opts: {
-  title: string;
-  open: boolean;
-  onToggle: (open: boolean) => void;
-  body: unknown;
-}): TemplateResult {
-  return html`<div class="sv-props__group">
-    <button
-      type="button"
-      class="sv-props__title sv-props__toggle overline sv-caps"
-      aria-expanded=${String(opts.open)}
-      @click=${() => opts.onToggle(!opts.open)}
-    >
-      ${chevron(opts.open ? "down" : "right")} ${opts.title}
-    </button>
-    ${opts.open ? opts.body : nothing}
-  </div>`;
-}
-
 export function actions(content: unknown): TemplateResult {
-  return html`<div
-    style="display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border)"
-  >
-    ${content}
-  </div>`;
+  return html`<div class="sv-actions">${content}</div>`;
 }
 
 export function hint(text: string): TemplateResult {
-  return html`<p
-    class="caption"
-    style="margin:0;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border);color:var(--ink-muted)"
-  >
-    ${text}
-  </p>`;
+  return html`<p class="caption sv-hint">${text}</p>`;
 }
 
 export function textInput(opts: {

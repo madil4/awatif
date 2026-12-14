@@ -9,14 +9,19 @@ import { parseId } from "./uiData";
 import { EMPTY_SELECTION, createAppState, hoverText } from "./state";
 import { getLayout } from "./layout/getLayout";
 import { getToolbar } from "./toolbar/getToolbar";
-import { getTree } from "./tree/getTree";
-import { getAssign } from "./assign/getAssign";
-import { getInspector } from "./inspector/getInspector";
-import { getResults } from "./results/getResults";
-import { getDisplay, getLegendOverlay, getViewPanel } from "./display/getDisplay";
-import { getAnalysisStatus } from "./analysisStatus/getAnalysisStatus";
+import { getModelPanel } from "./modelPanel/getModelPanel";
+import { getResultsPanel } from "./resultsPanel/getResultsPanel";
+import { getTables } from "./resultsPanel/getTables";
+import { getHint, getLegendOverlay, getModeControls, getResultControls, getViewControls } from "./display/getDisplay";
 import { setupUndo } from "./undo/setupUndo";
+import { lineStatuses } from "./checks";
 import { getViewer } from "./viewer/getViewer";
+
+// The theme follows the system, as in Awatif's other tools; the viewer watches data-theme
+const darkScheme = matchMedia("(prefers-color-scheme: dark)");
+const applyTheme = () => (document.documentElement.dataset.theme = darkScheme.matches ? "dark" : "light");
+applyTheme();
+darkScheme.addEventListener("change", applyTheme);
 
 const config = pickConfig(modelModule, exportName);
 const initialModel = normalize(config);
@@ -32,14 +37,17 @@ viewportEl.style.cssText = "position:absolute;inset:0;background:var(--viewport)
 const shell = getLayout({
   state,
   toolbar: getToolbar(state),
-  left: getTree(state),
-  right: [getAssign(state), getInspector(state)],
-  bottom: getResults(state),
-  statusbar: getAnalysisStatus(state),
+  left: getModelPanel(state),
+  right: getResultsPanel(state),
+  bottom: getTables(state),
   viewport: viewportEl,
-  topLeft: getViewPanel(state),
-  topRight: getDisplay(state),
-  bottomLeft: getLegendOverlay(state),
+  overlays: {
+    tl: getViewControls(state),
+    tr: getResultControls(state),
+    bl: getLegendOverlay(state),
+    br: getModeControls(state),
+    bc: getHint(state),
+  },
 });
 
 const root = document.getElementById("root")!;
@@ -130,6 +138,13 @@ van.derive(() => {
     },
   );
   state.diagram.val = viewer.diagramRange() ?? null;
+});
+
+// Members coloured by utilization when that is the result shown
+van.derive(() => {
+  const d = state.display.val;
+  const summary = state.summary.val;
+  viewer.setLineStatus(d.utilization && !d.deformed && !d.diagram ? lineStatuses(summary) : null);
 });
 
 setupUndo(state);

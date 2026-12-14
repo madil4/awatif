@@ -56,7 +56,12 @@ export type ViewerState = {
   workPlane: PlaneName;
   workPlaneOffset: number;
   snap: number;
+  // Utilization status per line ("ok" | "warn" | "fail"); lines are coloured by it when set
+  lineStatus: Map<number, string> | null;
 };
+
+// Token for a line coloured by its utilization status
+export const STATUS_TOKEN: Record<string, string> = { ok: "elem-pass", warn: "elem-near", fail: "elem-fail" };
 
 export type ResultOptions = {
   deformed: boolean;
