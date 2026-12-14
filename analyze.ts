@@ -9,6 +9,7 @@ import {
   getLoads,
   getLocalAxes,
   getMesh,
+  getModelWeight,
   getPositionsAndForcesCpp,
   getReactions,
   getReleases,
@@ -17,6 +18,7 @@ import {
   templates,
   type ActiveLoadSelection,
   type ComponentEntry,
+  type ModelWeight,
 } from "./components/index.ts";
 import type { AnalysisResult, AppConfig, Entry, Ided, Line, Model, Point } from "./data-model.ts";
 
@@ -32,6 +34,18 @@ export function toIdedMap<T>(input: Ided<T> | undefined): Map<number, T> {
   return isPairs
     ? new Map(input as [number, T][])
     : new Map((input as T[]).map((value, i) => [i + 1, value]));
+}
+
+// Total weight of the structure: Σ γ·A·L of every line from its section, bare
+// members (no self-weight factor), in kN and kg. It does not depend on the
+// loads, so it needs no solver.
+export function getWeight(config: AppConfig): ModelWeight {
+  return getModelWeight({
+    design: config.design ?? [],
+    points: toIdedMap<Point>(config.points),
+    lines: toIdedMap<Line>(config.lines),
+    templates,
+  });
 }
 
 export function assertSupported(config: AppConfig & { analysis?: string }): void {
@@ -342,6 +356,19 @@ function summarizeRun(results: AnalysisResult, config: AppConfig) {
   };
 }
 
+function printWeight(w: ModelWeight) {
+  const ids = (list: number[]) => `${list.length === 1 ? "line" : "lines"} ${list.join(", ")}`;
+  if (w.unknown.length) {
+    console.log(`Total weight: unknown, ${ids(w.unknown)} with an unknown section`);
+  } else {
+    console.log(
+      `Total weight: ${Math.round(w.kg)} kg (${w.kN.toFixed(2)} kN), ${w.lines} lines, ${w.length.toFixed(2)} m` +
+        " (bare members: γ·A·L without the self-weight factor; kg = kN × 100)",
+    );
+  }
+  if (w.placeholders.length) console.log(`  Placeholder weight (generic-member): ${ids(w.placeholders)}`);
+}
+
 function printSummary(runs: ReturnType<typeof summarizeRun>[]) {
   const f = (n: number) => (Math.abs(n) < 1e-9 ? 0 : n).toFixed(3);
   for (const run of runs) {
@@ -414,6 +441,7 @@ if (typeof process !== "undefined" && process.argv?.[1]) {
     const runs = (loadNames.length ? loadNames : [null]).map((name) =>
       summarizeRun(analyze(config, name), config),
     );
+    printWeight(getWeight(config));
     printSummary(runs);
     process.exit(runs.every((r) => r.status.success) ? 0 : 1);
   })();

@@ -1,5 +1,5 @@
 // Checks the Review shows: design status per line, and whether the reactions balance the applied loads.
-import { getLineWeights, templates } from "../components";
+import { getModelWeight, templates } from "../components";
 import { utilizationStatus } from "./model";
 
 export type Status = "ok" | "warn" | "fail";
@@ -57,15 +57,9 @@ export function equilibrium(model: any, activeLoad: string | null, summary: any,
     const p = e.params ?? {};
     if (e.templateId === "self-weight") {
       // γ·A·L of every line, from its section, straight down
-      const weights = getLineWeights({ design: model.design ?? [], lineIds: lines.keys(), templates });
-      for (const [id, l] of lines) {
-        const w = weights.get(id);
-        if (w === undefined) return { checked: false, reason: `the section of line ${id} is unknown` };
-        const a = points.get(l[0]);
-        const b = points.get(l[1]);
-        if (!a || !b) continue;
-        applied[2] -= f * (p.factor ?? 1) * w * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-      }
+      const weight = getModelWeight({ design: model.design ?? [], points, lines, templates });
+      if (weight.unknown.length) return { checked: false, reason: `the section of line ${weight.unknown[0]} is unknown` };
+      applied[2] -= f * (p.factor ?? 1) * weight.kN;
       continue;
     }
     const kind = kindOf(e);
