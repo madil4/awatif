@@ -1,12 +1,12 @@
-// Pure, deterministic member design pipeline: AnalysisResult + AppConfig -> per-line design results.
+// Pure, deterministic member design pipeline: AnalysisResult + Model -> per-line design results.
 // Also runnable directly in Node 22.18+ (it strips the types itself): `node design.ts <path/to/model.ts> [--export <name>]`
 import { getDesigns, templates } from "./components/index.ts";
 import { analyze, buildComponents, initSolver, loadModel, pickConfig } from "./analyze.ts";
-import type { AnalysisResult, AppConfig } from "./data-model.ts";
+import type { AnalysisResult, Model } from "./data-model.ts";
 
 export function design(
   result: AnalysisResult,
-  config: AppConfig = {},
+  config: Model = {},
 ): Map<number, Record<string, any>> {
   if (!result.status.success) return new Map();
   const { components } = buildComponents(config);

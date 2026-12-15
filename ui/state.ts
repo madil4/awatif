@@ -22,6 +22,7 @@ import {
   uniqueName,
 } from "./model";
 import { ENUMS, TEMPLATE_NAMES, humanize, parseId } from "./uiData";
+import { parseModelSource } from "./loadModelFile";
 
 export const FIELD_TYPE: Record<string, ComponentsType> = {
   gridLines: ComponentsType.GRID_LINES,
@@ -110,6 +111,7 @@ export type LayoutState = {
 };
 
 const LAYOUT_KEY = "awatif.layout";
+const COMPACT_QUERY = "(max-width: 960px)";
 const DEFAULT_LAYOUT: LayoutState = {
   collapsed: { left: false, right: false, bottom: false },
   sizes: {},
@@ -148,11 +150,16 @@ export type DisplayState = {
 
 export type AppState = Awaited<ReturnType<typeof createAppState>>;
 
+// Infer work plane from geometry: 3D models (varying Y) use XY, 2D frames use XZ.
+const inferWorkPlane = (points: [number, number[]][]): "XY" | "XZ" =>
+  points.some(([, p]) => Math.abs(p[1] ?? 0) > 1e-6) ? "XY" : "XZ";
+
 // Analysis and design run in the solver's worker, so the app stays responsive while a model solves
-export async function createAppState(config: any, modelName: string, solver: Solver) {
+export async function createAppState(config: any, initialModelName: string, solver: Solver, initialModelSource = "") {
   const initialModel = normalize(config);
-  const workPlane = config.display?.workPlane ?? "XZ";
-  const workPlaneOffset = config.display?.workPlaneOffset ?? 0;
+  let workPlane: "XY" | "XZ" | "YZ" = inferWorkPlane(initialModel.points);
+  let workPlaneOffset = 0;
+  let autosave = live;
 
   const templatesOf = (field: string) => templates.get(FIELD_TYPE[field]) ?? new Map();
   const templateById = new Map<string, any>();
@@ -184,16 +191,21 @@ export async function createAppState(config: any, modelName: string, solver: Sol
     return out;
   }
 
-  // Open on the first combination, which is what members are checked against, unless the model names a load
-  const initialLoad = config.display?.activeLoadCase ?? initialModel.loadCombinations[0]?.name;
+  // Open on the first combination, which is what members are checked against
+  const initialLoad = initialModel.loadCombinations[0]?.name;
   const initialResults = (await solver.solve(initialModel, initialLoad))!;
   // With code checks, open on utilization colours with the loads hidden
   const hasChecks = [...(initialResults.designs?.values() ?? [])].some((d: any) => typeof d?.utilization === "number");
 
   // Reactive states
+  const modelName: State<string> = van.state(initialModelName);
+  const modelSource: State<string> = van.state(initialModelSource);
   const model: State<any> = van.state(initialModel);
   const results: State<AnalysisResult> = van.state(initialResults);
   const engineError: State<string | null> = van.state(null);
+  const loadError: State<string | null> = van.state(null);
+  const codeError: State<string | null> = van.state(null);
+  const codeDiverged: State<boolean> = van.state(false);
   const analyzing: State<boolean> = van.state(false);
   const selId: State<string | null> = van.state(null);
   const selection: State<MultiSelection> = van.state(EMPTY_SELECTION);
@@ -203,7 +215,7 @@ export async function createAppState(config: any, modelName: string, solver: Sol
   const activeLoad: State<string | null> = van.state(initialResults.activeLoad);
   const tab: State<string> = van.state(initialResults.designs?.size ? "design" : "reactions");
   const display: State<DisplayState> = van.state({
-    extrude: config.display?.extrude ?? true,
+    extrude: true,
     deformed: false,
     utilization: hasChecks,
     reactions: true,
@@ -217,6 +229,14 @@ export async function createAppState(config: any, modelName: string, solver: Sol
   const view: State<ViewPlane> = van.state(null);
   const diagram: State<{ key: string; min: number; max: number; scale?: number } | null> = van.state(null);
   const layout: State<LayoutState> = van.state(loadLayout());
+  const compactMedia = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(COMPACT_QUERY) : null;
+  const compact: State<boolean> = van.state(compactMedia ? compactMedia.matches : false);
+  const compactPanel: State<"left" | "right" | "bottom" | null> = van.state(null);
+  const onCompactChange = (e: MediaQueryListEvent) => {
+    compact.val = e.matches;
+    if (e.matches) compactPanel.val = null;
+  };
+  compactMedia?.addEventListener("change", onCompactChange);
   const version: State<number> = van.state(0);
   const inspectorRev: State<number> = van.state(0);
   const historyLen: State<number> = van.state(0);
@@ -243,9 +263,9 @@ export async function createAppState(config: any, modelName: string, solver: Sol
   let viewerRef: any = null;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // Autosave to model.live.json through serve.ts; the standalone page has no server to save to
+  // Autosave to model.live.json through serve.ts; disabled in standalone pages or after opening another file
   function save(m: any) {
-    if (!live) return;
+    if (!autosave) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       fetch("/__awatif/live", { method: "POST", body: JSON.stringify(m) }).catch(() => {});
@@ -267,6 +287,7 @@ export async function createAppState(config: any, modelName: string, solver: Sol
     if (history.length > 200) history.shift();
     historyLen.val = history.length;
     coalesce = key ? { key, t: now } : null;
+    codeDiverged.val = true;
     model.val = next;
     if (!key) version.val++;
   }
@@ -276,6 +297,7 @@ export async function createAppState(config: any, modelName: string, solver: Sol
     if (!prev) return;
     historyLen.val = history.length;
     coalesce = null;
+    codeDiverged.val = true;
     model.val = prev;
     version.val++;
   }
@@ -316,18 +338,35 @@ export async function createAppState(config: any, modelName: string, solver: Sol
   // arrive; results of requests replaced in the meantime are dropped.
   let latestRun = 0;
   let runningTimer: ReturnType<typeof setTimeout> | undefined;
-  async function runAnalysis(m: any, load: string | null) {
+  const emptyResults = (load: string | null): AnalysisResult => ({
+    status: { success: false },
+    analysis: "linear",
+    activeLoad: load,
+    nodes: [],
+    elements: [],
+    geometryMapping: { pointToNodes: new Map(), lineToElements: new Map() },
+    displacements: [],
+    reactions: [],
+    internalForces: new Map(),
+    designs: new Map(),
+  });
+  async function runAnalysis(m: any, load: string | null | undefined, clearOnError = false): Promise<AnalysisResult | null> {
     const run = ++latestRun;
     // Show "Running" only for solves that take a while, so it does not flash on every edit
     clearTimeout(runningTimer);
     runningTimer = setTimeout(() => (analyzing.val = true), 150);
     try {
       const res = await solver.solve(m, load);
-      if (run !== latestRun || !res) return;
+      if (run !== latestRun || !res) return null;
       results.val = res;
       engineError.val = null;
+      return res;
     } catch (e) {
-      if (run === latestRun) engineError.val = e instanceof Error ? e.message : String(e);
+      if (run === latestRun) {
+        engineError.val = e instanceof Error ? e.message : String(e);
+        if (clearOnError) results.val = emptyResults(load ?? null);
+      }
+      return null;
     } finally {
       if (run === latestRun) {
         clearTimeout(runningTimer);
@@ -336,9 +375,88 @@ export async function createAppState(config: any, modelName: string, solver: Sol
     }
   }
 
+  // Replace the running model in place (from Open, drag-and-drop, or live code edits)
+  async function loadModel(
+    nextConfig: any,
+    name: string,
+    opts: { source?: string; fit?: boolean; keepDisplay?: boolean } = {},
+  ) {
+    const { source, fit = true, keepDisplay = false } = opts;
+    const nextModel = normalize(nextConfig);
+    const prevLoad = activeLoad.rawVal;
+    const prevLoadValid =
+      keepDisplay &&
+      prevLoad !== null &&
+      (nextModel.loadCases.includes(prevLoad) || nextModel.loadCombinations.some((c: any) => c.name === prevLoad));
+    const nextLoad = prevLoadValid ? prevLoad : nextModel.loadCombinations[0]?.name;
+
+    autosave = false;
+    clearTimeout(saveTimer);
+    history.length = 0;
+    historyLen.val = 0;
+    coalesce = null;
+    loadError.val = null;
+    codeError.val = null;
+    codeDiverged.val = false;
+    engineError.val = null;
+    if (source !== undefined) modelSource.val = source;
+
+    if (!keepDisplay) {
+      selId.val = null;
+      selection.val = EMPTY_SELECTION;
+      hoverId.val = null;
+      mode.val = { mode: "view", entry: null };
+      view.val = null;
+    }
+
+    workPlane = inferWorkPlane(nextModel.points);
+    workPlaneOffset = 0;
+    viewerRef?.setWorkPlane(workPlane, workPlaneOffset);
+
+    modelName.val = name;
+    activeLoad.val = nextLoad ?? null;
+    skipSolveFor = nextModel;
+    model.val = nextModel;
+    version.val++;
+    inspectorRev.val++;
+
+    viewerRef?.setModel(nextModel);
+    if (fit) viewerRef?.fit();
+
+    const res = await runAnalysis(nextModel, nextLoad, true);
+    if (!res) return;
+    activeLoad.val = res.activeLoad;
+    if (!keepDisplay) {
+      const checks = [...(res.designs?.values() ?? [])].some((d: any) => typeof d?.utilization === "number");
+      tab.val = res.designs?.size ? "design" : "reactions";
+      display.val = {
+        ...display.val,
+        extrude: true,
+        deformed: false,
+        utilization: checks,
+        loads: !checks,
+        diagram: "",
+      };
+    }
+  }
+
+  let codeRun = 0;
+  async function applyCode(source: string) {
+    const run = ++codeRun;
+    modelSource.val = source;
+    try {
+      const { config: nextConfig, name } = await parseModelSource(source, `${modelName.rawVal || "model"}.ts`);
+      if (run !== codeRun) return;
+      codeError.val = null;
+      await loadModel(nextConfig, name, { source, fit: false, keepDisplay: true });
+    } catch (e) {
+      if (run === codeRun) codeError.val = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   // Sync model edits -> engine + autosave + prune stale selection ids.
   // Selection and load are read with rawVal: changing them alone must not re-solve.
-  let firstModel = true;
+  let skipSolveFor: any = initialModel;
   van.derive(() => {
     const m = model.val;
     viewerRef?.setModel(m);
@@ -359,8 +477,8 @@ export async function createAppState(config: any, modelName: string, solver: Sol
       };
     }
 
-    if (firstModel) {
-      firstModel = false;
+    if (m === skipSolveFor) {
+      skipSolveFor = null;
       return;
     }
 
@@ -374,7 +492,18 @@ export async function createAppState(config: any, modelName: string, solver: Sol
 
   // Layout helpers
   const setCollapsed = (region: "left" | "right" | "bottom", value: boolean) => {
+    if (compact.val) {
+      if (value) {
+        if (compactPanel.val === region) compactPanel.val = null;
+      } else {
+        compactPanel.val = region;
+      }
+      return;
+    }
     layout.val = { ...layout.val, collapsed: { ...layout.val.collapsed, [region]: value } };
+  };
+  const toggleCompactPanel = (region: "left" | "right" | "bottom") => {
+    compactPanel.val = compactPanel.val === region ? null : region;
   };
   const setSize = (region: "left" | "right" | "bottom", px: number) => {
     layout.val = { ...layout.val, sizes: { ...layout.val.sizes, [region]: px } };
@@ -387,10 +516,15 @@ export async function createAppState(config: any, modelName: string, solver: Sol
   };
   const groupOpen = (name: string, fallback = true) => layout.val.groups[name] ?? fallback;
   const isMaximised = () => {
+    if (compact.val) return compactPanel.val === null;
     const c = layout.val.collapsed;
     return c.left && c.right && c.bottom;
   };
   const toggleMaximise = () => {
+    if (compact.val) {
+      compactPanel.val = null;
+      return;
+    }
     const v = !isMaximised();
     layout.val = { ...layout.val, collapsed: { left: v, right: v, bottom: v } };
   };
@@ -674,10 +808,14 @@ export async function createAppState(config: any, modelName: string, solver: Sol
     paramsOf,
     withDefaults,
     // states
+    modelSource,
     model,
     results,
     summary,
     engineError,
+    loadError,
+    codeError,
+    codeDiverged,
     analyzing,
     selId,
     selection,
@@ -690,6 +828,8 @@ export async function createAppState(config: any, modelName: string, solver: Sol
     view,
     diagram,
     layout,
+    compact,
+    compactPanel,
     version,
     inspectorRev,
     historyLen,
@@ -698,11 +838,14 @@ export async function createAppState(config: any, modelName: string, solver: Sol
     setViewer,
     getViewerInstance,
     // actions
+    loadModel,
+    applyCode,
     commit,
     undo,
     select,
     changeSelection,
     setCollapsed,
+    toggleCompactPanel,
     setSize,
     setPanel,
     setGroup,
@@ -805,6 +948,7 @@ export async function createAppState(config: any, modelName: string, solver: Sol
     },
     dispose: () => {
       clearTimeout(saveTimer);
+      compactMedia?.removeEventListener("change", onCompactChange);
     },
   };
 }

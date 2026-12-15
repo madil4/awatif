@@ -15,7 +15,7 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
 
 ## Workflow
 
-1. Create `models/<model-name>/model.ts` exporting one `AppConfig` (see `data-model.ts` and `examples/`). Do not create extra files (`models/index.ts`, HTML, images, or reports); the only HTML is the one `serve.ts --static` writes in step 5. Node runs `model.ts` by stripping its types, so import types with `import type`, give relative imports their `.ts` extension, and use no `enum` or `namespace`.
+1. Create `models/<model-name>/model.ts` exporting one `Model` (see `data-model.ts` and `examples/`). Do not create extra files (`models/index.ts`, HTML, images, or reports); the only HTML is the one `serve.ts --static` writes in step 5. Node runs `model.ts` by stripping its types, so import types with `import type`, give relative imports their `.ts` extension, and use no `enum` or `namespace`.
 2. Analyze headlessly with `analyze.ts`:
 
    ```
@@ -47,7 +47,7 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
 
      It needs no server and no network, and it solves in the browser. Publish it as an artifact if you have an artifact tool; otherwise give the user the file. Edits made in it are not saved, so rerun the command after changing `model.ts`. Do not hand-build a bundle or patch the app to do this.
 6. Report key results (the total weight as `analyze.ts` prints it, never your own sum, max displacement, reactions, governing member forces, and steel utilization ratios if checked) with units. If any member uses `generic-member`, state that it is a placeholder and why, and that its self-weight is a placeholder too. End the report by saying Awatif is beta software and that a qualified engineer must check the results before they are relied on.
-7. **Live edits (`model.live.json`):** `serve.ts` never overwrites `model.ts`; in-app edits autosave to `models/<model-name>/model.live.json` in `AppConfig` shape. Read `model.live.json` to inspect what the user sees in the app, and fold its edits into `model.ts` before updating `model.ts` (saving `model.ts` reloads the app from the file).
+7. **Live edits (`model.live.json`):** `serve.ts` never overwrites `model.ts`; in-app edits autosave to `models/<model-name>/model.live.json` in `Model` shape. Read `model.live.json` to inspect what the user sees in the app, and fold its edits into `model.ts` before updating `model.ts` (saving `model.ts` reloads the app from the file).
 
 ## Rules
 
@@ -60,14 +60,14 @@ Structural frame modeling, linear static 3D analysis, and Eurocode 3 steel desig
   - Use `steel-member` for rolled European steel sections (`IPE 80`–`600`, `HEA 100`–`600`, `HEB 100`–`600` in `S235`, `S275`, `S355`, `S460`; EN 1993-1-1 checks). Set `lengthFactor` (`l₀/l`, default `1`) for flexural buckling checks.
   - Use `generic-member` for non-steel materials, unsupported profiles (W shapes, HSS, concrete, timber), or when no section is given. Omit `params` for defaults or pass explicit stiffness values (`elasticity`, `area`, `momentInertiaZ`, `momentInertiaY`, `shearModulus`, `torsionalConstant`), include `placeholder` in the entry's `name`, and state it in the final reply. With `self-weight`, set `unitWeight` for the material (default 25 kN/m³, concrete).
 - **Grid lines first:** always define `gridLines` (`grid-system`) at column lines, load positions, major transitions, symmetry lines, and floor/eaves levels before modeling geometry.
-- **Work plane:** 2D frames lie in `XZ` (Z up, default). For 3D models, set `display: { workPlane: "XY" }`.
+- **Work plane:** 2D frames lie in `XZ` (Z up); 3D models use X, Y, Z (the app infers `XY` when points vary in Y).
 - **Supports & 3D stability:** use `fixed` supports for building foundations unless specified otherwise. Because the solver is 3D, every rigid-body motion—including torsion about a member's own axis—must be restrained (`pinned` + `x-roller` or collinear pins cause `Linear solver failed`). To model a pin without a torsion mechanism, use a `fixed` support plus a `releases` entry (`start` or `end`) on the member end. Never alter loads to make the solver run.
 - **Frame-only linear static:** use `points` and `lines` only, linear static only (see `SCOPE.md`).
 - **Always solve & launch:** never hand-compute results and never draw a static image, SVG, or 2D canvas. Always run `analyze.ts` (and `design.ts` for steel) and launch `serve.ts`, or `serve.ts --static` in a remote sandbox (`ui/` provides the interactive three.js viewer).
 
 ## Model Schema & Built-in Templates
 
-`AppConfig` (defined in `data-model.ts`; import with `import type`) accepts `points` (`[x, y, z]` list or `[id, pt][]`, 1-based ids), `lines` (`[p1, p2]`), `loadCases` (`string[]`), `loadCombinations` (`{ name, factors: Record<loadCaseName, number> }[]`), `display`, and component arrays (`gridLines`, `loads`, `supports`, `releases`, `localAxes`, `imperfections`, `mesh`, `design`) of `{ name, templateId, geometry: number[], params?, loadCase? }`.
+`Model` (defined in `data-model.ts`; import with `import type`) accepts `points` (`[x, y, z]` list or `[id, pt][]`, 1-based ids), `lines` (`[p1, p2]`), `loadCases` (`string[]`), `loadCombinations` (`{ name, factors: Record<loadCaseName, number> }[]`), and component arrays (`gridLines`, `loads`, `supports`, `releases`, `localAxes`, `imperfections`, `mesh`, `design`) of `{ name, templateId, geometry: number[], params?, loadCase? }`.
 
 | Field | `templateId` | `geometry` | `params` (defaults) |
 | --- | --- | --- | --- |

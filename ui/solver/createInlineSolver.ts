@@ -5,15 +5,11 @@
 import type { AnalysisResult } from "../../data-model";
 import { analyze, initSolver } from "../../analyze";
 import { design } from "../../design";
-import { modelModule, exportName } from "virtual:awatif-app-config";
 import wasmBase64 from "virtual:awatif-solver-wasm";
-import { pickConfig } from "../model";
 
 export type Solver = ReturnType<typeof createSolver>;
 
 export function createSolver() {
-  const config = pickConfig(modelModule, exportName);
-  const extra = config.extraComponents ? { extraComponents: config.extraComponents } : {};
   const bytes = Uint8Array.from(atob(wasmBase64), (c) => c.charCodeAt(0));
 
   // Emscripten waits for `receive` forever if compiling fails, so fail the race instead
@@ -32,9 +28,8 @@ export function createSolver() {
   return {
     async solve(model: any, load: string | null | undefined): Promise<AnalysisResult | null> {
       await ready;
-      const full = { ...config, ...model, ...extra };
-      const res = analyze(full, load);
-      const designs = res.status.success ? design(res, full) : new Map();
+      const res = analyze(model, load);
+      const designs = res.status.success ? design(res, model) : new Map();
       return { ...res, designs };
     },
   };

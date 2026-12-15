@@ -1,8 +1,8 @@
-import type { AppConfig } from "../data-model.ts";
+import type { Model } from "../data-model.ts";
 
 // The showcase model: a 3D frame of four fixed columns and four edge beams,
 // with three load cases combined into two ULS combinations
-export const demo: AppConfig = {
+export const demo: Model = {
   points: [
     [0, 0, 0],
     [6, 0, 0],
@@ -101,6 +101,4 @@ export const demo: AppConfig = {
       geometry: [1, 2, 3, 4, 5, 6, 7, 8],
     },
   ],
-
-  display: { workPlane: "XY" },
 };

@@ -1,7 +1,7 @@
 import { before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { analyze, getWeight, initSolver } from "../../../analyze.ts";
-import type { AppConfig } from "../../../data-model.ts";
+import type { Model } from "../../../data-model.ts";
 import { getLineWeights } from "../../design/getLineWeights.ts";
 import { templates } from "../../templates.ts";
 
@@ -9,7 +9,7 @@ function closeTo(actual: number, expected: number, tol = 1e-6) {
   assert.ok(Math.abs(actual - expected) <= tol, `Expected ${actual} to be close to ${expected} (±${tol})`);
 }
 
-const sumFz = (config: AppConfig, load: string | null) => {
+const sumFz = (config: Model, load: string | null) => {
   const result = analyze(config, load);
   assert.ok(result.status.success, result.status.error);
   return result.reactions.reduce((s, r) => s + (r?.[2] ?? 0), 0);
@@ -18,7 +18,7 @@ const sumFz = (config: AppConfig, load: string | null) => {
 const HEB300_AREA = 14908e-6; // m²
 
 // Two 4 m cantilever columns on fixed bases: line 1 steel, line 2 whatever `design2` says
-function columns(design2: AppConfig["design"], extra: Partial<AppConfig> = {}): AppConfig {
+function columns(design2: Model["design"], extra: Partial<Model> = {}): Model {
   return {
     points: [
       [0, 0, 0],

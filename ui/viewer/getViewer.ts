@@ -386,7 +386,9 @@ export function getViewer(element: HTMLElement, model: any, options: ViewerOptio
     }
     const c = draw.box.getCenter(new THREE.Vector3());
     const r = draw.extent * 0.5;
-    const dist = (r / Math.sin((perspective.fov * Math.PI) / 360)) * 1.1;
+    const vHalf = (perspective.fov * Math.PI) / 360;
+    const hHalf = Math.atan(Math.tan(vHalf) * Math.max(perspective.aspect, 0.25));
+    const dist = (r / Math.sin(Math.min(vHalf, hHalf))) * 1.1;
     const dir = new THREE.Vector3(0.6, -1, 0.55).normalize();
     perspective.near = dist / 1000;
     perspective.far = dist * 100;

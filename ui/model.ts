@@ -1,4 +1,4 @@
-// Pure helpers of the live app: the authored model (plain AppConfig shape) and
+// Pure helpers of the live app: the authored model (plain Model shape) and
 // the edits made to it. No DOM and no awatif imports, so they run anywhere.
 
 export const COMPONENT_FIELDS = [
@@ -23,7 +23,7 @@ export const FIELD_LABELS = {
   design: "Sections",
 };
 
-// The exported AppConfig: `--export <name>`, the default export, or the only config
+// The exported Model: `--export <name>`, the default export, or the only model
 export function pickConfig(module, name) {
   if (name) {
     if (!(name in module)) throw new Error(`"${name}" is not exported by the model`);
@@ -35,7 +35,7 @@ export function pickConfig(module, name) {
   );
   if (configs.length !== 1)
     throw new Error(
-      `Expected one exported AppConfig, found ${configs.length}; pass --export <name>`,
+      `Expected one exported Model, found ${configs.length}; pass --export <name>`,
     );
   return configs[0];
 }
@@ -61,6 +61,8 @@ export function normalize(config) {
       name: c.name,
       factors: { ...c.factors },
     })),
+    ...(config.analysis ? { analysis: config.analysis } : {}),
+    ...(config.extraComponents ? { extraComponents: config.extraComponents } : {}),
   };
   for (const field of COMPONENT_FIELDS)
     model[field] = (config[field] ?? []).map((e) => ({

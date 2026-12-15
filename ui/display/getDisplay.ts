@@ -13,7 +13,7 @@ const seg = (on: boolean, content: unknown, onClick: () => void, title?: string)
 
 export function getViewControls(state: AppState): HTMLElement {
   const el = document.createElement("div");
-  el.style.cssText = "display:flex;align-items:center;gap:var(--space-2)";
+  el.className = "sv-overlay-row";
 
   van.derive(() => {
     void state.model.val;
@@ -52,7 +52,7 @@ export function getViewControls(state: AppState): HTMLElement {
 
 export function getResultControls(state: AppState): HTMLElement {
   const el = document.createElement("div");
-  el.style.cssText = "display:flex;align-items:flex-start;gap:var(--space-2)";
+  el.className = "sv-overlay-row sv-overlay-row--top";
   const showOpen = van.state(false);
 
   // Close the Show menu on a click elsewhere
@@ -105,7 +105,7 @@ export function getResultControls(state: AppState): HTMLElement {
 
 export function getModeControls(state: AppState): HTMLElement {
   const el = document.createElement("div");
-  el.style.cssText = "display:flex;align-items:center;gap:var(--space-2)";
+  el.className = "sv-overlay-row";
 
   van.derive(() => {
     const mode = state.mode.val.mode;

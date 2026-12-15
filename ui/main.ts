@@ -2,8 +2,9 @@
 import van from "vanjs-core";
 import "./styles/tokens.css";
 import "./styles/controls.css";
-import { modelModule, exportName, modelName } from "virtual:awatif-app-config";
+import { modelModule, modelSource, exportName, modelName } from "virtual:awatif-app-config";
 import { normalize, pickConfig } from "./model";
+import { loadModelFile } from "./loadModelFile";
 import { parseId } from "./uiData";
 import { EMPTY_SELECTION, createAppState, hoverText } from "./state";
 import { createSolver } from "./solver/createSolver";
@@ -33,9 +34,20 @@ opening.className = "ui";
 opening.style.cssText = "margin:0;padding:var(--space-4)";
 opening.textContent = "Running the analysis…";
 root.replaceChildren(opening);
-const state = await createAppState(config, modelName, createSolver());
+const state = await createAppState(config, modelName, createSolver(), modelSource);
 
-document.title = `${modelName} · Awatif`;
+van.derive(() => {
+  document.title = `${state.modelName.val} · Awatif`;
+});
+
+async function openFile(file: File) {
+  try {
+    const { config: nextConfig, name, source } = await loadModelFile(file);
+    await state.loadModel(nextConfig, name, { source, fit: true });
+  } catch (e) {
+    state.loadError.val = e instanceof Error ? e.message : String(e);
+  }
+}
 
 const viewportEl = document.createElement("div");
 viewportEl.id = "viewport";
@@ -58,6 +70,59 @@ const shell = getLayout({
 });
 
 root.replaceChildren(shell);
+
+// Full-window drop overlay for model.ts / .json files
+const dropzone = document.createElement("div");
+dropzone.className = "sv-dropzone";
+const dropCard = document.createElement("div");
+dropCard.className = "sv-dropzone__card h3";
+dropCard.textContent = "Drop model.ts to run";
+dropzone.appendChild(dropCard);
+root.appendChild(dropzone);
+
+let dragDepth = 0;
+const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes("Files");
+window.addEventListener("dragenter", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  if (++dragDepth === 1) dropzone.classList.add("is-active");
+});
+window.addEventListener("dragover", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+});
+window.addEventListener("dragleave", () => {
+  if (dragDepth > 0 && --dragDepth === 0) dropzone.classList.remove("is-active");
+});
+window.addEventListener("drop", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  dropzone.classList.remove("is-active");
+  const file = e.dataTransfer?.files?.[0];
+  if (file) openFile(file);
+});
+
+// Dismissible banner when a dropped/opened file fails to load
+const errorBanner = document.createElement("div");
+errorBanner.className = "sv-toast";
+errorBanner.setAttribute("role", "alert");
+const errorText = document.createElement("span");
+errorText.className = "ui sv-toast__text";
+const errorClose = document.createElement("button");
+errorClose.type = "button";
+errorClose.className = "sv-btn sv-btn--ghost sv-btn--sm";
+errorClose.setAttribute("aria-label", "Dismiss error");
+errorClose.textContent = "Dismiss";
+errorClose.addEventListener("click", () => (state.loadError.val = null));
+errorBanner.append(errorText, errorClose);
+root.appendChild(errorBanner);
+van.derive(() => {
+  const err = state.loadError.val;
+  errorText.textContent = err ?? "";
+  errorBanner.classList.toggle("is-visible", !!err);
+});
 
 // Mount three.js viewer after the layout shell is in the DOM so dimensions are valid
 const viewer = getViewer(viewportEl, initialModel, {
@@ -122,7 +187,7 @@ van.derive(() => {
 van.derive(() => {
   const results = state.results.val;
   const d = state.display.val;
-  const ok = results.status?.success;
+  const ok = results.status?.success && !state.engineError.val;
   viewer.setResults(
     ok
       ? {

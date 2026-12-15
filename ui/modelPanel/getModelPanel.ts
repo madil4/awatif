@@ -44,10 +44,82 @@ export function getModelPanel(state: AppState): HTMLElement {
   const el = document.createElement("section");
   el.className = "sv-panel sv-panel--flush";
 
+  const head = document.createElement("header");
+  head.className = "sv-panel__head";
+  const treeBody = document.createElement("div");
+  treeBody.className = "sv-panel__body";
+
+  // Persistent code view so typing, cursor, scroll, and native Cmd+Z survive re-renders and tab switches
+  const codeView = document.createElement("div");
+  codeView.className = "sv-code";
+  const textarea = document.createElement("textarea");
+  textarea.className = "sv-code__input data-mono";
+  textarea.spellcheck = false;
+  textarea.setAttribute("autocapitalize", "off");
+  textarea.setAttribute("autocomplete", "off");
+  textarea.setAttribute("aria-label", "Model text");
+  const codeStatus = document.createElement("div");
+  codeStatus.className = "sv-code__status caption";
+  codeView.append(textarea, codeStatus);
+
+  el.append(head, treeBody, codeView);
+
+  const panelView = van.state<"model" | "code">("model");
   const expanded = van.state<Record<string, boolean>>({});
   const query = van.state("");
   let lastGroupKey = "";
   let lastSel: string | null = null;
+  let codeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const scheduleRun = () => {
+    clearTimeout(codeTimer);
+    codeTimer = setTimeout(() => {
+      state.applyCode(textarea.value);
+    }, 400);
+  };
+
+  textarea.addEventListener("input", scheduleRun);
+  textarea.addEventListener("keydown", (e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      clearTimeout(codeTimer);
+      state.applyCode(textarea.value);
+      return;
+    }
+    if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.setRangeText("  ", start, end, "end");
+      scheduleRun();
+    }
+  });
+
+  van.derive(() => {
+    const src = state.modelSource.val;
+    if (textarea.value !== src) textarea.value = src;
+  });
+
+  van.derive(() => {
+    const err = state.codeError.val;
+    const diverged = state.codeDiverged.val;
+    if (err) {
+      codeStatus.textContent = err;
+      codeStatus.className = "sv-code__status caption is-fail";
+    } else if (diverged) {
+      codeStatus.textContent = "Edited in UI — edit text to re-run";
+      codeStatus.className = "sv-code__status caption is-note";
+    } else {
+      codeStatus.textContent = "";
+      codeStatus.className = "sv-code__status caption";
+    }
+  });
+
+  van.derive(() => {
+    const isCode = panelView.val === "code";
+    treeBody.style.display = isCode ? "none" : "";
+    codeView.style.display = isCode ? "flex" : "none";
+  });
 
   const toggle = (id: string) => {
     expanded.val = { ...expanded.val, [id]: !expanded.val[id] };
@@ -178,44 +250,69 @@ export function getModelPanel(state: AppState): HTMLElement {
       })).filter((g) => g.options.length),
     ];
 
+    const isCode = panelView.val === "code";
+
     render(
       html`
-        <header class="sv-panel__head">
-          <h2 class="sv-panel__title overline">Model</h2>
-          <div class="sv-panel__actions">
-            ${select({
-              ariaLabel: "Add to model",
-              className: "sv-select--ghost",
-              options: addOptions,
-              value: "",
-              onChange: (v) => state.addItem(v),
-            })}
-            ${collapseButton({ dir: "left", label: "Hide the model", onClick: () => state.setCollapsed("left", true) })}
-          </div>
-        </header>
-        <div class="sv-panel__body">
-          <div class="sv-find">
-            <input
-              class="sv-input ui"
-              type="search"
-              placeholder="Find, or type line 12, points 3-8"
-              aria-label="Find in the model, or select by id"
-              @input=${(e: Event) => (query.val = (e.target as HTMLInputElement).value)}
-              @keydown=${onFindKey}
-            />
-          </div>
-          ${selCount > 1 ? selectionForm(state) : nothing}
-          <ul role="tree" class="sv-tree">
-            ${renderNodes(shown, 0, selId, exp, !!q && !parseFind(q))}
-          </ul>
-          ${q && !parseFind(q) && !shown.length ? html`<p class="ui sv-empty">Nothing matches.</p>` : nothing}
+        <div class="sv-panel__switch" role="tablist" aria-label="Inputs view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected=${String(!isCode)}
+            class=${cx("sv-panel__tab overline", !isCode && "is-active")}
+            @click=${() => (panelView.val = "model")}
+          >
+            Model
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected=${String(isCode)}
+            class=${cx("sv-panel__tab overline", isCode && "is-active")}
+            @click=${() => (panelView.val = "code")}
+          >
+            Text
+          </button>
+        </div>
+        <div class="sv-panel__actions">
+          ${!isCode
+            ? select({
+                ariaLabel: "Add to model",
+                className: "sv-select--ghost",
+                options: addOptions,
+                value: "",
+                onChange: (v) => state.addItem(v),
+              })
+            : nothing}
+          ${collapseButton({ dir: "left", label: "Hide the model", onClick: () => state.setCollapsed("left", true) })}
         </div>
       `,
-      el,
+      head,
     );
 
-    if (scroll) {
-      requestAnimationFrame(() => el.querySelector(".sv-tree__row.is-selected")?.scrollIntoView({ block: "nearest" }));
+    render(
+      html`
+        <div class="sv-find">
+          <input
+            class="sv-input ui"
+            type="search"
+            placeholder="Find, or type line 12, points 3-8"
+            aria-label="Find in the model, or select by id"
+            @input=${(e: Event) => (query.val = (e.target as HTMLInputElement).value)}
+            @keydown=${onFindKey}
+          />
+        </div>
+        ${selCount > 1 ? selectionForm(state) : nothing}
+        <ul role="tree" class="sv-tree">
+          ${renderNodes(shown, 0, selId, exp, !!q && !parseFind(q))}
+        </ul>
+        ${q && !parseFind(q) && !shown.length ? html`<p class="ui sv-empty">Nothing matches.</p>` : nothing}
+      `,
+      treeBody,
+    );
+
+    if (scroll && !isCode) {
+      requestAnimationFrame(() => treeBody.querySelector(".sv-tree__row.is-selected")?.scrollIntoView({ block: "nearest" }));
     }
   });
 

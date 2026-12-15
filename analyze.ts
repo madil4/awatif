@@ -1,4 +1,4 @@
-// Pure, deterministic linear static 3D frame solver: AppConfig -> AnalysisResult.
+// Pure, deterministic linear static 3D frame solver: Model -> AnalysisResult.
 // Also runnable directly in Node 22.18+ (it strips the types itself): `node analyze.ts <path/to/model.ts> [--export <name>]`
 // Positions are in meters and forces are in kN.
 import {
@@ -20,7 +20,8 @@ import {
   type ComponentEntry,
   type ModelWeight,
 } from "./components/index.ts";
-import type { AnalysisResult, AppConfig, Entry, Ided, Line, Model, Point } from "./data-model.ts";
+import type { AnalysisResult, Entry, Ided, Line, Model, Point } from "./data-model.ts";
+import { validateModel } from "./validateModel.ts";
 
 // `moduleArg` goes to the Emscripten module, e.g. `instantiateWasm` to supply the WASM bytes
 export async function initSolver(moduleArg?: object): Promise<void> {
@@ -40,24 +41,24 @@ export function toIdedMap<T>(input: Ided<T> | undefined): Map<number, T> {
 // Total weight of the structure: Σ γ·A·L of every line from its section, bare
 // members (no self-weight factor), in kN and kg. It does not depend on the
 // loads, so it needs no solver.
-export function getWeight(config: AppConfig): ModelWeight {
+export function getWeight(model: Model): ModelWeight {
   return getModelWeight({
-    design: config.design ?? [],
-    points: toIdedMap<Point>(config.points),
-    lines: toIdedMap<Line>(config.lines),
+    design: model.design ?? [],
+    points: toIdedMap<Point>(model.points),
+    lines: toIdedMap<Line>(model.lines),
     templates,
   });
 }
 
-export function assertSupported(config: AppConfig & { analysis?: string }): void {
-  const polygons = config.polygons;
+export function assertSupported(model: Model & { analysis?: string }): void {
+  const polygons = model.polygons;
   const size = !polygons ? 0 : polygons instanceof Map ? polygons.size : polygons.length;
   if (size > 0) {
     throw new Error(
       "Awatif models frames only: polygons (shells, slabs, walls) are not supported. Model them with lines.",
     );
   }
-  if (config.analysis && config.analysis !== "linear") {
+  if (model.analysis && model.analysis !== "linear") {
     throw new Error('Awatif only runs linear static analysis; set `analysis: "linear"` or omit it.');
   }
 }
@@ -138,15 +139,12 @@ export function buildComponents(model: Model): {
 }
 
 function resolveActiveSelection(
-  config: AppConfig,
+  model: Model,
   activeLoad: string | null | undefined,
   loadCaseIds: Map<string, string>,
   combinationIds: Map<string, string>,
 ): { activeLoad: string | null; activeSelection: ActiveLoadSelection } {
-  const name =
-    activeLoad !== undefined
-      ? activeLoad
-      : (config.display?.activeLoadCase ?? config.loadCases?.[0] ?? null);
+  const name = activeLoad !== undefined ? activeLoad : (model.loadCases?.[0] ?? null);
 
   if (name === null) return { activeLoad: null, activeSelection: null };
 
@@ -163,10 +161,11 @@ function resolveActiveSelection(
 // `null` for all loads, or `undefined` for the model's default load case).
 // Requires `await initSolver()` to have been called once beforehand.
 export function analyze(
-  config: AppConfig = {},
+  config: Model = {},
   activeLoad?: string | null,
 ): AnalysisResult {
   assertSupported(config);
+  validateModel(config);
 
   const points = toIdedMap<Point>(config.points);
   const lines = toIdedMap<Line>(config.lines);
@@ -322,7 +321,7 @@ function modelFix(e: any): string | null {
   return null;
 }
 
-export function pickConfig(mod: Record<string, any>, name: string | undefined, modelPath: string): AppConfig {
+export function pickConfig(mod: Record<string, any>, name: string | undefined, modelPath: string): Model {
   if (name) {
     if (!(name in mod)) throw new Error(`"${name}" is not exported by ${modelPath}`);
     return mod[name];
@@ -333,13 +332,13 @@ export function pickConfig(mod: Record<string, any>, name: string | undefined, m
   );
   if (configs.length !== 1) {
     throw new Error(
-      `Expected one exported AppConfig in ${modelPath}, found ${configs.length}; pass --export <name>`,
+      `Expected one exported Model in ${modelPath}, found ${configs.length}; pass --export <name>`,
     );
   }
   return configs[0];
 }
 
-function summarizeRun(results: AnalysisResult, config: AppConfig) {
+function summarizeRun(results: AnalysisResult, config: Model) {
   const { pointToNodes, lineToElements } = results.geometryMapping;
   const supported = new Set((config.supports ?? []).flatMap((s) => s.geometry));
 

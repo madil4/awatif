@@ -1,8 +1,8 @@
-import type { AppConfig } from "../data-model.ts";
+import type { Model } from "../data-model.ts";
 
 // A 6 m x 4 m portal frame in the XZ work plane, with dead, live and wind
 // cases combined into two ULS combinations
-export const portalFrame: AppConfig = {
+export const portalFrame: Model = {
   points: [
     [0, 0, 0], // 1 base left
     [0, 0, 4], // 2 eaves left

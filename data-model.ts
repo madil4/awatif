@@ -162,36 +162,4 @@ export type Model = {
   extraComponents?: Map<ComponentsType, ComponentEntry[]>;
 };
 
-export type DisplayOptions = {
-  gridSize?: number;
-  gridSpacing?: number;
-  gridInfinite?: boolean;
-  workPlane?: WorkPlane;
-  workPlaneOffset?: number;
-  displayScale?: number;
-  deformationScale?: number;
-  view2D?: boolean;
-  geometry?: boolean;
-  mesh?: boolean;
-  deformedShape?: boolean;
-  loads?: boolean;
-  supports?: boolean;
-  gridLines?: boolean;
-  releases?: boolean;
-  lineIndex?: boolean;
-  pointIndex?: boolean;
-  orientation?: boolean;
-  extrude?: boolean;
-  pointResult?: "None" | "Displacements" | "Reactions";
-  lineResult?: "None" | "Axial" | "ShearY" | "ShearZ" | "BendingY" | "BendingZ" | "Torsion";
-  // Name of the load case shown on start; defaults to the first load case
-  activeLoadCase?: string;
-};
-
-export type AppConfig = Model & {
-  display?: DisplayOptions;
-  analysis?: "linear" | "nonlinear";
-  autoCenter?: boolean;
-};
-
 export type { ActiveLoadSelection };

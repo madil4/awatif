@@ -13,13 +13,14 @@
     "analyze": "node analyze.ts",
     "design": "node design.ts",
     "serve": "node serve.ts",
-    "test": "node --test components/design/steel-member/getDesign.test.ts components/loads/self-weight/selfWeight.test.ts",
+    "test": "node --test components/design/steel-member/getDesign.test.ts components/loads/self-weight/selfWeight.test.ts ui/loadModelFile.test.ts",
     "eval": "claude plugin eval . --scaffold --keep-temp --ablation none --model opus --judge-model sonnet --allow-tools Write Bash --no-publish",
     "eval:collect": "node evals/collect-eval.mjs",
     "eval:inspect": "node evals/inspect-eval.mjs"
   },
   "dependencies": {
     "lit-html": "^3.3.3",
+    "sucrase": "^3.35.1",
     "three": "^0.183.2",
     "vanjs-core": "^1.6.1",
     "vite": "^8.3.4"

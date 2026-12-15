@@ -13,10 +13,11 @@ const LOGO_PATHS = [
 
 export function getToolbar(state: AppState): HTMLElement {
   const el = document.createElement("div");
-  el.style.cssText = "display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0";
+  el.className = "sv-toolbar";
 
   van.derive(() => {
     const model = state.model.val;
+    const modelName = state.modelName.val;
     const activeLoad = state.activeLoad.val;
     const hasHistory = state.historyLen.val > 0;
     const status = state.results.val.status ?? ({} as any);
@@ -31,7 +32,7 @@ export function getToolbar(state: AppState): HTMLElement {
           target="_blank"
           rel="noopener"
           title="awatif.co"
-          style="display:flex;align-items:center;gap:var(--space-2);flex:none;color:inherit;text-decoration:none"
+          class="sv-toolbar__brand"
         >
           <svg viewBox="0 -3 35 35" aria-hidden="true" style="width:22px;height:22px;flex:none;fill:var(--brand)">
             <path d=${LOGO_PATHS[0]}></path>
@@ -39,26 +40,28 @@ export function getToolbar(state: AppState): HTMLElement {
           </svg>
           <span class="h3 sv-wordmark">Awatif</span>
         </a>
-        <span class="caption sv-badge" style="flex:none" title="Beta: results may be wrong. Check them independently before relying on them.">Beta</span>
+        <span class="caption sv-badge sv-toolbar__beta" title="Beta: results may be wrong. Check them independently before relying on them.">Beta</span>
         <span class="sv-toolbar__sep"></span>
-        <span class="h3 sv-product">${state.modelName}</span>
+        <span class="h3 sv-product" title=${modelName}>${modelName}</span>
         ${select({
           ariaLabel: "Load case or combination",
-          className: "sv-select--chip",
+          className: "sv-select--chip sv-toolbar__load",
           options: loadOptions,
           value: activeLoad ?? "",
           onChange: (v) => state.chooseLoad(v),
         })}
         ${analyzing ? statusBadge("info", "Running") : failed ? statusBadge("fail", "Analysis failed") : nothing}
         <span class="sv-toolbar__spacer"></span>
-        ${button({
-          size: "sm",
-          variant: "ghost",
-          disabled: !hasHistory,
-          title: "Undo (Ctrl+Z)",
-          onClick: () => state.undo(),
-          content: "Undo",
-        })}
+        <span class="sv-toolbar__group">
+          ${button({
+            size: "sm",
+            variant: "ghost",
+            disabled: !hasHistory,
+            title: "Undo (Ctrl+Z)",
+            onClick: () => state.undo(),
+            content: "Undo",
+          })}
+        </span>
       `,
       el,
     );

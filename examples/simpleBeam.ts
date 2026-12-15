@@ -1,9 +1,9 @@
-import type { AppConfig } from "../data-model.ts";
+import type { Model } from "../data-model.ts";
 
 // A 6 m simply supported beam with a mid-span point load. The solver is 3D, so
 // a pinned + roller beam can spin about its own axis: the left end is fixed
 // against torsion and released in bending (My, Mz) to act as a pin.
-export const simpleBeam: AppConfig = {
+export const simpleBeam: Model = {
   points: [
     [0, 0, 0],
     [3, 0, 0],

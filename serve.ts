@@ -3,12 +3,12 @@
 // viewer in ui/, backed by analyze.ts and design.ts running in a browser Web Worker).
 // Every edit re-runs the analysis. Saving model.ts reloads the app.
 //
-// Usage: node serve.ts <path/to/model.ts> [--export <name>] [--port <n>] [--open]
-//        node serve.ts <path/to/model.ts> [--export <name>] --static <out.html>
+// Usage: node serve.ts [path/to/model.ts] [--export <name>] [--port <n>] [--open]
+//        node serve.ts [path/to/model.ts] [--export <name>] --static <out.html>
 //
-// Edits made in the app are saved to `model.live.json` next to the model, in
-// the AppConfig shape of model.ts, so they can be folded back into it. They do
-// not overwrite model.ts.
+// Omit the model path to start on examples/demo.ts and open or drop any model.ts
+// live in the browser. Edits made in the app are saved to `model.live.json` next to
+// the model when a model path is given; they do not overwrite model.ts.
 //
 // `--static` starts no server: it writes the app and the model as one self-contained
 // HTML file, for when the user cannot open this machine's localhost (a cloud sandbox).
@@ -36,15 +36,16 @@ const exportName = option("--export");
 const port = Number(option("--port") ?? 5173);
 const wantsStatic = args.includes("--static");
 const staticOut = option("--static");
-const modelPath = args[0] && resolve(args[0]);
-if (!modelPath || !existsSync(modelPath) || (wantsStatic && !staticOut)) {
+const explicitModel = Boolean(args[0]);
+const modelPath = explicitModel ? resolve(args[0]) : join(repoRoot, "examples/demo.ts");
+if ((explicitModel && !existsSync(modelPath)) || (wantsStatic && !staticOut)) {
   console.error(
-    "Usage: node serve.ts <model.ts> [--export <name>] [--port <n>] [--open]\n" +
-      "       node serve.ts <model.ts> [--export <name>] --static <out.html>",
+    "Usage: node serve.ts [model.ts] [--export <name>] [--port <n>] [--open]\n" +
+      "       node serve.ts [model.ts] [--export <name>] --static <out.html>",
   );
   process.exit(2);
 }
-const livePath = join(dirname(modelPath), "model.live.json");
+const livePath = explicitModel ? join(dirname(modelPath), "model.live.json") : null;
 const modelName =
   exportName ?? (basename(modelPath).replace(/\.[^.]+$/, "") === "model" ? basename(dirname(modelPath)) : basename(modelPath).replace(/\.[^.]+$/, ""));
 
@@ -87,11 +88,12 @@ const html = page({
 });
 
 // What the app needs to know about the model it serves. `live`: a server saves its edits.
-const configModule = `
+const buildConfigModule = () => `
 export * as modelModule from ${JSON.stringify(toUrl(modelPath))};
+export const modelSource = ${JSON.stringify(readFileSync(modelPath, "utf8"))};
 export const exportName = ${JSON.stringify(exportName ?? null)};
 export const modelName = ${JSON.stringify(modelName)};
-export const live = ${!staticOut};
+export const live = ${Boolean(!staticOut && livePath)};
 `;
 
 // Reject legacy bundled UI packages (`@awatif/ui`, `awatif/templates`).
@@ -129,12 +131,12 @@ const awatifApp = {
       return this.resolve(source, join(repoRoot, "package.json"), { ...options, skipSelf: true });
   },
   load(id) {
-    if (id === "\0" + CONFIG) return configModule;
+    if (id === "\0" + CONFIG) return buildConfigModule();
   },
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       const url = req.url?.split("?")[0];
-      if (req.method === "POST" && url === "/__awatif/live") {
+      if (req.method === "POST" && url === "/__awatif/live" && livePath) {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
         writeFileSync(livePath, JSON.stringify(JSON.parse(Buffer.concat(chunks).toString()), null, 2));
@@ -174,7 +176,11 @@ const server = await createServer({
 });
 await server.listen();
 const [url] = server.resolvedUrls.local;
-console.log(`Awatif app for ${modelPath}\n  ${url}\nEdits in the app are saved to ${livePath}\nPress Ctrl+C to stop.`);
+console.log(
+  `Awatif app for ${modelPath}\n  ${url}\n` +
+    (livePath ? `Edits in the app are saved to ${livePath}\n` : "Drop any model.ts or edit Text to run it live.\n") +
+    "Press Ctrl+C to stop.",
+);
 
 function writableCacheDir() {
   const candidates = [

@@ -4,7 +4,7 @@
 // Mounts each region's HTMLElement once so the WebGL viewport never remounts.
 import van from "vanjs-core";
 import { html, render } from "lit-html";
-import { chevronOpen } from "../controls";
+import { chevron, chevronOpen, cx } from "../controls";
 import type { AppState } from "../state";
 
 function makeResizer(
@@ -114,12 +114,33 @@ export function getLayout({
   vpContent.className = "sv-viewport__content";
   vpContent.appendChild(viewport);
   vp.appendChild(vpContent);
-  for (const [pos, el] of Object.entries(overlays)) {
-    if (!el) continue;
+
+  const makeSlot = (pos: "tl" | "tr" | "bl" | "br" | "bc") => {
+    const el = overlays[pos];
+    if (!el) return null;
+    // Legend (bl) and hint (bc) toggle display:none on their root element, so attach the slot class directly
+    if (pos === "bl" || pos === "bc") {
+      el.classList.add("sv-viewport__slot", `sv-viewport__slot--${pos}`);
+      return el;
+    }
     const slot = document.createElement("div");
     slot.className = `sv-viewport__slot sv-viewport__slot--${pos}`;
     slot.appendChild(el);
-    vp.appendChild(slot);
+    return slot;
+  };
+  const topSlots = [makeSlot("tl"), makeSlot("tr")].filter(Boolean) as HTMLElement[];
+  if (topSlots.length) {
+    const topBar = document.createElement("div");
+    topBar.className = "sv-viewport__top";
+    topBar.append(...topSlots);
+    vp.appendChild(topBar);
+  }
+  const bottomSlots = [makeSlot("bc"), makeSlot("bl"), makeSlot("br")].filter(Boolean) as HTMLElement[];
+  if (bottomSlots.length) {
+    const bottomBar = document.createElement("div");
+    bottomBar.className = "sv-viewport__bottom";
+    bottomBar.append(...bottomSlots);
+    vp.appendChild(bottomBar);
   }
 
   // Under the 3D view: the result tables, resizable and foldable
@@ -136,25 +157,75 @@ export function getLayout({
   center.className = "sv-shell__center";
   center.append(vp, bottomSec);
 
-  main.append(L.aside, center, R.aside);
+  // Compact-screen backdrop and bottom dock bar (all panels collapsed by default on small screens)
+  const backdrop = document.createElement("div");
+  backdrop.className = "sv-shell__backdrop";
+  backdrop.setAttribute("aria-hidden", "true");
+  backdrop.addEventListener("click", () => {
+    const open = state.compactPanel.val;
+    if (open) state.setCollapsed(open, true);
+  });
+
+  const dock = document.createElement("nav");
+  dock.className = "sv-dock";
+  dock.setAttribute("aria-label", "Panels");
+  const dockItems = [
+    { region: "left", label: "Model" },
+    { region: "right", label: "Results" },
+    { region: "bottom", label: "Tables" },
+  ] as const;
+
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || !state.compact.val || !state.compactPanel.val) return;
+    const target = ev.target as HTMLElement | null;
+    if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
+    state.setCollapsed(state.compactPanel.val, true);
+  });
+
+  main.append(L.aside, center, R.aside, backdrop, dock);
   shell.append(header, main);
 
-  // Reactively sync collapse states and custom widths
+  // Reactively sync collapse states, compact overlays, and custom desktop widths
   van.derive(() => {
+    const isCompact = state.compact.val;
+    const openPanel = state.compactPanel.val;
     const { collapsed, sizes } = state.layout.val;
+
+    shell.classList.toggle("is-compact", isCompact);
+    backdrop.classList.toggle("is-visible", isCompact && openPanel !== null);
+
     for (const [region, s] of [["left", L], ["right", R]] as const) {
-      const folded = collapsed[region];
+      const folded = isCompact ? openPanel !== region : collapsed[region];
       s.aside.classList.toggle("is-collapsed", folded);
-      s.aside.style.width = folded ? "" : sizes[region] ? `${sizes[region]}px` : `var(--layout-${region})`;
-      s.rail.style.display = folded ? "" : "none";
+      s.aside.style.width = isCompact || folded ? "" : sizes[region] ? `${sizes[region]}px` : `var(--layout-${region})`;
+      s.rail.style.display = isCompact || !folded ? "none" : "";
       s.inner.style.display = folded ? "none" : "";
-      s.resizer.style.display = folded ? "none" : "";
+      s.resizer.style.display = isCompact || folded ? "none" : "";
     }
-    bottomSec.classList.toggle("is-collapsed", collapsed.bottom);
-    bottomSec.style.height = collapsed.bottom ? "" : sizes.bottom ? `${sizes.bottom}px` : "var(--layout-bottom)";
-    bottomRail.style.display = collapsed.bottom ? "" : "none";
-    bottomWrap.style.display = collapsed.bottom ? "none" : "flex";
-    bottomResizer.style.display = collapsed.bottom ? "none" : "";
+    const bottomFolded = isCompact ? openPanel !== "bottom" : collapsed.bottom;
+    bottomSec.classList.toggle("is-collapsed", bottomFolded);
+    bottomSec.style.height = isCompact || bottomFolded ? "" : sizes.bottom ? `${sizes.bottom}px` : "var(--layout-bottom)";
+    bottomRail.style.display = isCompact || !bottomFolded ? "none" : "";
+    bottomWrap.style.display = bottomFolded ? "none" : "flex";
+    bottomResizer.style.display = isCompact || bottomFolded ? "none" : "";
+
+    if (isCompact) {
+      render(
+        html`${dockItems.map(({ region, label }) => {
+          const active = openPanel === region;
+          return html`<button
+            type="button"
+            class=${cx("sv-dock__btn overline", active && "is-active")}
+            aria-expanded=${String(active)}
+            @click=${() => state.toggleCompactPanel(region)}
+          >
+            <span>${label}</span>
+            ${chevron(active ? "down" : "up")}
+          </button>`;
+        })}`,
+        dock,
+      );
+    }
   });
 
   return shell;
