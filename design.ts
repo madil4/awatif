@@ -1,7 +1,7 @@
 // Pure, deterministic member design pipeline: AnalysisResult + AppConfig -> per-line design results.
-// Also runnable directly in Node 24+: `node design.ts <path/to/model.ts> [--export <name>]`
+// Also runnable directly in Node 22.18+ (it strips the types itself): `node design.ts <path/to/model.ts> [--export <name>]`
 import { getDesigns, templates } from "./components/index.ts";
-import { analyze, buildComponents, initSolver, pickConfig } from "./analyze.ts";
+import { analyze, buildComponents, initSolver, loadModel, pickConfig } from "./analyze.ts";
 import type { AnalysisResult, AppConfig } from "./data-model.ts";
 
 export function design(
@@ -79,7 +79,7 @@ if (typeof process !== "undefined" && process.argv?.[1]) {
       process.exit(2);
     }
 
-    const modelMod = await import(/* @vite-ignore */ pathToFileURL(modelPath).href);
+    const modelMod = await loadModel(pathToFileURL(modelPath).href);
     const config = pickConfig(modelMod, exportName, modelPath);
     await initSolver();
 

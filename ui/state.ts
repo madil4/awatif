@@ -3,6 +3,7 @@ import van, { type State } from "vanjs-core";
 import { ComponentsType, templates } from "../components";
 import type { AnalysisResult } from "../data-model";
 import type { Solver } from "./solver/createSolver";
+import { live } from "virtual:awatif-app-config";
 import {
   COMPONENT_FIELDS,
   allNames,
@@ -242,7 +243,9 @@ export async function createAppState(config: any, modelName: string, solver: Sol
   let viewerRef: any = null;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // Autosave to model.live.json through serve.ts; the standalone page has no server to save to
   function save(m: any) {
+    if (!live) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       fetch("/__awatif/live", { method: "POST", body: JSON.stringify(m) }).catch(() => {});

@@ -37,6 +37,21 @@ flowchart TD
     style Legend fill:transparent,stroke:#94A3B8,stroke-dasharray:3 3,color:#64748B
 ```
 
+## Run it
+
+Awatif needs Node 22.18 or newer (`node -v`; `nvm install 24` reads `.nvmrc`). Node runs the `.ts` files as they are, with no build step. The agent follows [SKILL.md](SKILL.md).
+
+```sh
+node analyze.ts examples/demo.ts        # analysis, no install needed
+node design.ts examples/portalFrame.ts  # Eurocode 3 checks, no install needed
+
+npm ci                                  # once, for the app
+node serve.ts examples/demo.ts          # live app at http://localhost:5173
+node serve.ts examples/demo.ts --static demo.html  # the app as one HTML file
+```
+
+In a cloud sandbox (Claude Code on the web, Codex cloud, a claude.ai chat) you cannot open the sandbox's localhost: use `--static` and publish the HTML file as an artifact or download it. For Codex cloud, put `nvm install 24 && npm ci` in the environment's setup script, because the agent has no network after setup.
+
 ## Learn it
 
 Awatif is the tool behind *Become an Agentic Structural Engineer*, a cohort course for practising structural engineers: [awatif.co](https://awatif.co/).

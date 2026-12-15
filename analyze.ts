@@ -1,5 +1,5 @@
 // Pure, deterministic linear static 3D frame solver: AppConfig -> AnalysisResult.
-// Also runnable directly in Node 24+: `node analyze.ts <path/to/model.ts> [--export <name>]`
+// Also runnable directly in Node 22.18+ (it strips the types itself): `node analyze.ts <path/to/model.ts> [--export <name>]`
 // Positions are in meters and forces are in kN.
 import {
   ComponentsType,
@@ -22,8 +22,9 @@ import {
 } from "./components/index.ts";
 import type { AnalysisResult, AppConfig, Entry, Ided, Line, Model, Point } from "./data-model.ts";
 
-export async function initSolver(): Promise<void> {
-  await initPositionsAndForcesCpp();
+// `moduleArg` goes to the Emscripten module, e.g. `instantiateWasm` to supply the WASM bytes
+export async function initSolver(moduleArg?: object): Promise<void> {
+  await initPositionsAndForcesCpp(moduleArg);
 }
 
 // A list of values gets 1-based ids; a list of [id, value] pairs keeps them
@@ -296,6 +297,31 @@ export function analyze(
 
 // ---------- CLI runner when invoked directly: `node analyze.ts <model.ts> [--export <name>]` ----------
 
+// Imports a model file for the CLIs. Node runs it by stripping its types, not by
+// compiling it, so a few TypeScript habits fail with errors that do not say how to
+// fix them: print the error and the fix, without Node's internal stack.
+export async function loadModel(url: string): Promise<Record<string, any>> {
+  try {
+    return await import(/* @vite-ignore */ url);
+  } catch (e: any) {
+    const fix = modelFix(e);
+    if (!fix) throw e;
+    console.error(`${String(e.stack ?? e).split("\n    at ")[0]}\n\nFix: ${fix}`);
+    process.exit(2);
+  }
+}
+
+function modelFix(e: any): string | null {
+  const message = String(e?.message ?? "");
+  if (e?.name === "SyntaxError" && message.includes("does not provide an export named"))
+    return "import types with `import type { … }`. Node strips types; it does not resolve them.";
+  if (e?.code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX")
+    return "use only TypeScript that Node can strip: no `enum` (use a plain object), `namespace` or constructor parameter properties.";
+  if (e?.code === "ERR_MODULE_NOT_FOUND" && /\/[^/.]+$/.test(e.url ?? ""))
+    return "write relative imports with their extension, e.g. `./helper.ts`.";
+  return null;
+}
+
 export function pickConfig(mod: Record<string, any>, name: string | undefined, modelPath: string): AppConfig {
   if (name) {
     if (!(name in mod)) throw new Error(`"${name}" is not exported by ${modelPath}`);
@@ -430,7 +456,7 @@ if (typeof process !== "undefined" && process.argv?.[1]) {
       process.exit(2);
     }
 
-    const modelMod = await import(/* @vite-ignore */ pathToFileURL(modelPath).href);
+    const modelMod = await loadModel(pathToFileURL(modelPath).href);
     const config = pickConfig(modelMod, exportName, modelPath);
     await initSolver();
 

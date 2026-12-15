@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `serve.ts --static <out.html>` writes the app and the model as one self-contained HTML file: no server, no network, the solver in the page. It is for cloud sandboxes (Claude Code on the web, Codex cloud, claude.ai), where the user cannot open the sandbox's localhost; publish the file as an artifact. Edits in it are not saved.
+- `analyze.ts` and `design.ts` say how to fix a model that Node cannot load: a type imported without `import type`, a relative import without `.ts`, or an `enum`.
+- Awatif states its Node requirement (22.18+, `engines` and `.nvmrc`) and ships a `package-lock.json`, so `npm ci` installs the same versions everywhere. The README says how to run it, and the skill says `analyze.ts` and `design.ts` need no install.
 - Added a `self-weight` load: one entry weighs every member, γ·A per metre from its section (steel 78.5 kN/m³; `unitWeight` on `generic-member`, default 25 kN/m³). The app draws it, shows each line's weight and includes it in the reaction check.
 - `analyze.ts` prints the applied load total next to the reaction sum.
 - The total weight of the structure: γ·A·L of every member from its section, without the self-weight factor, in kg (kN × 100, so an IPE 300 weighs 42.2 kg/m as in the tables). The app shows it in the Review next to max utilization and displacement, whatever load is viewed and even when the analysis fails; `analyze.ts` prints it first; `getWeight(config)` returns it for sweeps; the agent reports it.

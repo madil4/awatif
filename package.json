@@ -5,7 +5,11 @@
   "type": "module",
   "description": "The open-source harness for agentic structural engineering",
   "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
+    "setup": "npm ci",
     "analyze": "node analyze.ts",
     "design": "node design.ts",
     "serve": "node serve.ts",
